@@ -1,0 +1,152 @@
+<section class="card card-pad stack">
+  <div class="head">
+    <div>
+      <h2 class="section-title">3. Tabela de Vida Média &amp; Mortalidade Indispensável (Pereira et al., 2018)</h2>
+      <p class="section-subtitle">
+        Média consolidada entre os {{ media().n }} talhões com contagem (padronizada para 1.000 ovos), desvio padrão (DP), erro padrão
+        (EP = DP / √n), indicadores médios, Mortalidade Indispensável (MI) e aumento populacional esperado sem o fator de mortalidade da fase.
+      </p>
+    </div>
+    <app-conferencia-backend rotulo="K total médio" [valor]="media().kTotalMedio" />
+  </div>
+
+  @if (media().talhoesExcluidos.length > 0) {
+    <div class="flash info">
+      <span class="flash-text">
+        Talhões sem contagens ficaram fora da média: {{ media().talhoesExcluidos.join(', ') }} ({{ media().n }} de {{ totalTalhoes() }} talhões usados).
+      </span>
+    </div>
+  }
+
+  @if (media().n === 0) {
+    <div class="empty-state panel">
+      <h3>Sem talhões com contagens</h3>
+      <p>A tabela média aparece quando ao menos um talhão tem indivíduos lançados na aba 1.</p>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table class="data-table mean-life-table">
+        <thead>
+          <tr>
+            <th>Fase (x)</th>
+            <th>l̄<sub>x</sub><br />média ± EP</th>
+            <th>d̄<sub>x</sub><br />média ± EP</th>
+            <th>DP l<sub>x</sub></th>
+            <th>100q̄<sub>x</sub> (%)</th>
+            <th>100r̄<sub>x</sub> (%)</th>
+            <th>S̄<sub>x</sub></th>
+            <th>k̄<sub>x</sub></th>
+            <th class="mi-col">MI<sub>x</sub><br />(ind.)</th>
+            <th class="mi-col">%MI<sub>x</sub></th>
+            <th class="mi-col">Aumento<br />pop. (%)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of media().rows; track r.codigo) {
+            <tr [class.destaque]="media().estagioMaiorMI?.codigo === r.codigo">
+              <td>
+                <span class="stage-cell"><span class="code-badge">{{ r.codigo }}</span>{{ r.label }}</span>
+              </td>
+              <td class="num strong">{{ r.lxMedia | num: 2 }} <span class="ep">± {{ r.lxEp | num: 2 }}</span></td>
+              <td class="num faint">
+                @if (r.isTerminal) {
+                  <span class="dash">–</span>
+                } @else {
+                  {{ r.dxMedia | num: 2 }} <span class="ep">± {{ r.dxEp | num: 2 }}</span>
+                }
+              </td>
+              <td class="num faint">{{ r.lxDp | num: 2 }}</td>
+              <td class="num strong">{{ r.q100 | num }}</td>
+              <td class="num faint">{{ r.r100 | num }}</td>
+              <td class="num">{{ r.Sx | num }}</td>
+              <td class="num k-cell">{{ r.kx | num }}</td>
+              <td class="num mi-col">{{ r.mi | num: 2 }}</td>
+              <td class="num mi-col mi-pct">
+                @if (r.isTerminal) {
+                  <span class="dash">–</span>
+                } @else {
+                  <span class="mi-bar-wrap">
+                    <span class="mi-track"><span class="mi-bar" [style.width.%]="larguraMi(r.miPct)"></span></span>
+                    <span class="mi-val">{{ r.miPct | pct }}</span>
+                  </span>
+                }
+              </td>
+              <td class="num mi-col">
+                @if (r.isTerminal) {
+                  <span class="dash">–</span>
+                } @else {
+                  +{{ r.aumentoPop | num: 1 }}%
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Somatório (Σ)</td>
+            <td class="num">–</td>
+            <td class="num">{{ media().somaDx | num: 2 }}</td>
+            <td class="num"></td>
+            <td class="num"></td>
+            <td class="num">{{ media().somaR100 | num }}</td>
+            <td class="num"></td>
+            <td class="num">K = {{ media().kTotalMedio | num }}</td>
+            <td class="num mi-col"></td>
+            <td class="num mi-col"></td>
+            <td class="num mi-col"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- Cartões de destaque (HighlightCards) -->
+    <div class="summary-grid">
+      <div class="summary-card red">
+        <span class="label-caps">Mortalidade total média</span>
+        <div class="value">{{ media().mortalidadeTotalMedia | pct }} <small>± {{ media().mortalidadeTotalEp | pct }}</small></div>
+        <div class="hint">DP = {{ media().mortalidadeTotalDp | num: 2 }} · n = {{ media().n }}</div>
+      </div>
+      <div class="summary-card amber">
+        <span class="label-caps">K total médio (Σ k̄<sub>x</sub>)</span>
+        <div class="value">{{ media().kTotalMedio | num }}</div>
+        <div class="hint">Média dos K por talhão: {{ media().kTotalMedioTalhoes | num }}</div>
+      </div>
+      <div class="summary-card">
+        <span class="label-caps">Fase de maior k̄<sub>x</sub></span>
+        <div class="value small">{{ media().estagioMaiorK?.label ?? '–' }}</div>
+        <div class="hint">k̄ = {{ media().estagioMaiorK?.valor | num }}</div>
+      </div>
+      <div class="summary-card highlight-mi">
+        <span class="label-caps">Maior mortalidade indispensável</span>
+        <div class="value small">{{ media().estagioMaiorMI?.label ?? '–' }}</div>
+        <div class="hint">MI = {{ media().estagioMaiorMI?.valor | num: 2 }} ind. ({{ media().estagioMaiorMI?.pct | pct }} de L̄₀)</div>
+      </div>
+      <div class="summary-card green">
+        <span class="label-caps">Sobrevivência até a fase adulta</span>
+        <div class="value">{{ media().sobrevivenciaGlobal | pct }}</div>
+        <div class="hint">l̄<sub>adulto</sub> = {{ lFinal() | num: 2 }} por 1.000 ovos</div>
+      </div>
+    </div>
+
+    @if (critico(); as c) {
+      <div class="critico-box">
+        <span class="badge-critico">Estágio crítico</span>
+        <span>
+          <b>{{ c.label }}</b> pelo critério de Podoler &amp; Rogers (1975): b = <span class="mono">{{ c.b | num }}</span>, r =
+          <span class="mono">{{ c.r | num }}</span> (p = <span class="mono">{{ c.p | num }}</span>{{ c.significativo ? ', significativo a 5%' : ', sem significância a 5%' }}).
+        </span>
+      </div>
+    }
+
+    <div class="nota panel">
+      <h4>Nota metodológica sobre MI<sub>x</sub></h4>
+      <p>
+        A Mortalidade Indispensável estima quantos indivíduos deixariam de morrer se o fator de mortalidade da fase x fosse eliminado,
+        considerando que as fases seguintes continuam atuando: MI<sub>x</sub> = l̄<sub>final</sub> · [100q̄<sub>x</sub> / (100 − 100q̄<sub>x</sub>)] e
+        %MI<sub>x</sub> = 100 · MI<sub>x</sub> / l̄<sub>0</sub>. O aumento populacional esperado é 100 · 100q̄<sub>x</sub> / (100 − 100q̄<sub>x</sub>).
+        Os indicadores médios (100q̄<sub>x</sub>, 100r̄<sub>x</sub>, S̄<sub>x</sub>, k̄<sub>x</sub>) são derivados das médias l̄<sub>x</sub> e d̄<sub>x</sub>
+        padronizadas para 1.000 ovos, como na planilha de referência.
+      </p>
+    </div>
+  }
+</section>

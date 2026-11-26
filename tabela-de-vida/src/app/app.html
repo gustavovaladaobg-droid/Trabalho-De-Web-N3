@@ -1,0 +1,140 @@
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">TV</div>
+      <div>
+        <div class="brand-title">Tabela de Vida</div>
+        <div class="brand-sub">Fator-Chave &amp; Ecologia</div>
+      </div>
+    </div>
+
+    @if (cenario(); as c) {
+      <div class="context-card">
+        <img [src]="c.culturaImagem" [alt]="c.culturaNome" />
+        <div class="context-text">
+          <div class="context-cultura">{{ c.culturaNome }}</div>
+          <div class="context-praga ellipsis">{{ c.pragaNomeComum }}</div>
+          <div class="context-sci ellipsis">{{ c.pragaNomeCientifico }}</div>
+        </div>
+        <button type="button" class="context-btn" (click)="novoCenario()" title="Nova coleta: trocar cultura e praga">Alterar</button>
+      </div>
+    }
+
+    <nav class="nav">
+      <div class="nav-section">Centralizador de cenários</div>
+      <button type="button" class="nav-item" [class.active]="aba() === 0" (click)="irPara(0)">
+        <span class="nav-num">00</span>
+        <span class="nav-text">
+          <span class="nav-title">{{ central.titulo }}</span>
+          <span class="nav-sub">{{ central.subtitulo }} ({{ totalCenarios() }})</span>
+        </span>
+      </button>
+
+      <div class="nav-section">Etapas da marcha analítica</div>
+      @for (etapa of etapas; track etapa.id) {
+        <button
+          type="button"
+          class="nav-item"
+          [class.active]="aba() === etapa.id"
+          [disabled]="!cenario()"
+          (click)="irPara(etapa.id)"
+        >
+          <span class="nav-num">0{{ etapa.id }}</span>
+          <span class="nav-text">
+            <span class="nav-title">{{ etapa.titulo }}</span>
+            <span class="nav-sub">{{ etapa.subtitulo }}</span>
+          </span>
+          @if (etapa.id === 3 && estagioCritico(); as critico) {
+            <span class="nav-badge" title="Estágio crítico (Podoler & Rogers)">{{ critico.codigo }}</span>
+          }
+        </button>
+      }
+    </nav>
+
+    <div class="sidebar-foot">
+      @if (cenario(); as c) {
+        <dl class="stats">
+          <div><dt>Talhões ativos</dt><dd>{{ c.numTalhoes }}</dd></div>
+          <div><dt>Amostras / talhão</dt><dd>{{ c.numAmostrasPorTalhao }}</dd></div>
+          <div><dt>Estágios imaturos</dt><dd>{{ lifeTable.estagiosImaturos() }}</dd></div>
+          <div>
+            <dt>Estágio crítico</dt>
+            <dd class="critico">{{ estagioCritico()?.label ?? '–' }}</dd>
+          </div>
+        </dl>
+      }
+      <div class="credit">Varley &amp; Gradwell (1960) · Podoler &amp; Rogers (1975) · Pereira et al. (2018)</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <div class="crumb-root ellipsis">
+          Sistema de Tabela de Vida /
+          @if (cenario(); as c) {
+            <span class="crumb-cenario" [title]="c.nome + ' · ' + c.usuarioNome">{{ c.nome }} · {{ c.usuarioNome }}</span>
+          }
+        </div>
+        <h1>{{ tituloAba() }}</h1>
+      </div>
+      <div class="top-actions">
+        @if (aba() !== 0) {
+          <button type="button" class="btn btn-accent btn-sm" (click)="irPara(0)">Central de Cenários ({{ totalCenarios() }})</button>
+        }
+        <button type="button" class="btn btn-dark btn-sm" (click)="novoCenario()">+ Novo cenário</button>
+        <button type="button" class="btn btn-sm" (click)="abrirImportar()" [disabled]="!cenario()">Importar / Colar</button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="restaurarPadrao()" title="Reaplica o script.sql (POST /api/database/seed)">
+          Restaurar padrão
+        </button>
+        <span class="sync" [class.busy]="salvando()" [title]="salvando() ? 'Gravando no PostgreSQL' : 'Todas as alterações estão no banco'">
+          <span class="sync-dot"></span>{{ salvando() ? 'Salvando…' : 'Sincronizado' }}
+        </span>
+      </div>
+    </header>
+
+    <main class="content">
+      @if (notificacao.atual(); as n) {
+        <div class="flash" [class.erro]="n.tipo === 'erro'" [class.info]="n.tipo === 'info'" role="status">
+          <span class="flash-text">{{ n.texto }}</span>
+          <button type="button" class="icon-btn" (click)="notificacao.fechar()" aria-label="Fechar mensagem">×</button>
+        </div>
+      }
+
+      @if (lifeTable.carregando() && totalCenarios() === 0) {
+        <div class="card empty-state">
+          <h3>Carregando cenários do PostgreSQL…</h3>
+          <p>Consultando GET /api/cenarios.</p>
+        </div>
+      } @else if (lifeTable.falhaConexao() && totalCenarios() === 0) {
+        <div class="card empty-state">
+          <h3>Backend indisponível</h3>
+          <p>{{ lifeTable.falhaConexao() }}</p>
+          <button type="button" class="btn btn-dark" style="margin-top: 18px" (click)="tentarNovamente()">Tentar novamente</button>
+        </div>
+      } @else {
+        @switch (aba()) {
+          @case (0) {
+            <app-cenarios-analiticos />
+          }
+          @case (1) {
+            <app-coleta-dados />
+          }
+          @case (2) {
+            <app-tabela-vida />
+          }
+          @case (3) {
+            <app-tabela-media />
+          }
+        }
+      }
+    </main>
+  </div>
+</div>
+
+@if (selecao.assistenteAberto()) {
+  <app-tela-inicial-selecao />
+}
+@if (lifeTable.importarAberto()) {
+  <app-importar-modal />
+}

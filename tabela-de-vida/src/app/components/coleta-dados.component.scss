@@ -1,0 +1,291 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, auto) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.dim-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mini-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+
+  .input {
+    width: 70px;
+    text-align: center;
+  }
+}
+
+.stages-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stages-head {
+  gap: 8px;
+}
+
+.stages-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  font-size: 12.5px;
+
+  b {
+    font-size: 11.5px;
+    color: var(--accent-ink);
+  }
+
+  &.fixed {
+    padding-right: 10px;
+    background: var(--surface-3);
+  }
+}
+
+.chip-label {
+  color: var(--ink-2);
+}
+
+.chip-x {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 14px;
+  line-height: 1;
+
+  &:hover:not(:disabled) {
+    background: var(--red-soft);
+    color: var(--red);
+  }
+}
+
+.add-stage {
+  gap: 8px;
+
+  .code-in {
+    width: 130px;
+  }
+
+  .name-in {
+    width: 180px;
+  }
+
+  .pos-in {
+    width: 210px;
+    height: 32px;
+    font-size: 13px;
+  }
+}
+
+.plot-info {
+  font-size: 12.5px;
+}
+
+/* Matriz de contagens */
+.matrix-wrap {
+  max-height: 560px;
+}
+
+.matrix {
+  th,
+  td {
+    padding: 6px 6px;
+  }
+
+  thead th {
+    z-index: 2;
+  }
+
+  .sticky-left {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 210px;
+    padding-left: 14px;
+    background: var(--surface);
+    box-shadow: 1px 0 0 var(--line);
+  }
+
+  thead .sticky-left {
+    z-index: 3;
+    background: var(--surface-2);
+  }
+
+  .sticky-right {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: #fbf3e4;
+    box-shadow: -1px 0 0 var(--line-2);
+  }
+
+  thead .sticky-right {
+    z-index: 3;
+    background: #f5e7cd;
+  }
+}
+
+.sample-th {
+  min-width: 96px;
+  text-align: center !important;
+  cursor: pointer;
+
+  &.foco {
+    background: #f1e3c7 !important;
+  }
+}
+
+.sample-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.geo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3f8f55;
+
+  &.off {
+    background: var(--ink-4);
+  }
+}
+
+.sample-gps {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-3);
+}
+
+.stage-label {
+  font-size: 13px;
+}
+
+.cell {
+  text-align: center !important;
+
+  &.foco {
+    background: #fdf6e9;
+  }
+}
+
+.cell-input {
+  width: 84px;
+  height: 34px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: #fff;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  -moz-appearance: textfield;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  &:hover {
+    border-color: var(--ink-4);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent-2);
+    box-shadow: 0 0 0 3px rgba(210, 154, 69, 0.2);
+  }
+}
+
+.sum-th {
+  min-width: 190px;
+  text-align: center !important;
+}
+
+.sum-cell {
+  white-space: nowrap;
+  text-align: left !important;
+  padding-left: 14px !important;
+}
+
+.sum-main {
+  display: inline-block;
+  min-width: 34px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.sum-lx {
+  display: inline-block;
+  min-width: 62px;
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.sum-var {
+  margin-left: 6px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+
+  &.neg {
+    color: var(--red);
+  }
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  .summary-grid {
+    flex: 1;
+  }
+}
+
+@media (max-width: 1280px) {
+  .controls-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

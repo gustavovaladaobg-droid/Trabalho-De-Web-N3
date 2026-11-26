@@ -1,0 +1,106 @@
+<div class="modal-backdrop" (click)="fechar()">
+  <div class="modal import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title" (click)="$event.stopPropagation()">
+    <header class="modal-head">
+      <div class="head-text">
+        <span class="eyebrow">Importar / colar · {{ cenario()?.nome }}</span>
+        <h2 id="import-title">Importar / Colar Dados de Amostras do Excel</h2>
+        <p>
+          Copie as células da planilha (Excel, LibreOffice Calc ou Google Sheets) e cole abaixo. Cada bloco começa com <code>Talhão N</code> (ou
+          <code># Talhão N</code>, ou linha em branco), seguido de uma linha por fase com as contagens das amostras.
+        </p>
+      </div>
+      <button type="button" class="icon-btn" (click)="fechar()" aria-label="Fechar">×</button>
+    </header>
+
+    <div class="modal-body">
+      <div class="mode-grid" role="radiogroup" aria-label="Modo de importação">
+        <label class="mode-option" [class.active]="modo() === 'replace'">
+          <input type="radio" name="modo" value="replace" [checked]="modo() === 'replace'" (change)="modo.set('replace')" />
+          <span>
+            <b>Substituir todos os talhões</b>
+            <small>Os blocos colados viram os talhões do cenário (mínimo 2).</small>
+          </span>
+        </label>
+        <label class="mode-option" [class.active]="modo() === 'append'">
+          <input type="radio" name="modo" value="append" [checked]="modo() === 'append'" (change)="modo.set('append')" />
+          <span>
+            <b>Adicionar como novos talhões</b>
+            <small>Acrescenta os blocos após o Talhão {{ cenario()?.numTalhoes }}.</small>
+          </span>
+        </label>
+        <label class="mode-option" [class.active]="modo() === 'single'">
+          <input type="radio" name="modo" value="single" [checked]="modo() === 'single'" (change)="modo.set('single')" />
+          <span>
+            <b>Importar em um talhão específico</b>
+            <small>Usa o primeiro bloco colado.</small>
+          </span>
+          @if (modo() === 'single') {
+            <select class="select input-sm" [ngModel]="talhaoAlvo()" (ngModelChange)="talhaoAlvo.set(+$event)" aria-label="Talhão de destino">
+              @for (t of lifeTable.talhoes(); track t.numero) {
+                <option [value]="t.numero">{{ t.nome }}</option>
+              }
+            </select>
+          }
+        </label>
+      </div>
+
+      <div class="row text-tools">
+        <span class="label-caps">Dados colados (TAB, ponto e vírgula ou espaços)</span>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-sm btn-accent" (click)="preencherExemplo()">Preencher exemplo de teste</button>
+        <button type="button" class="btn btn-sm" (click)="texto.set('')" [disabled]="!texto()">Limpar</button>
+      </div>
+      <textarea
+        class="textarea import-textarea mono"
+        spellcheck="false"
+        [ngModel]="texto()"
+        (ngModelChange)="texto.set($event)"
+        placeholder="Talhão 1	Fases	1	2	3	4	5	6	7	8	9	10
+	Ov	9	0	8	6	5	2	5	0	0	2
+	N1	0	0	0	0	0	3	0	0	0	0
+	…
+	Ad	4	4	4	0	4	4	4	4	4	4"
+      ></textarea>
+
+      @if (resultado(); as r) {
+        <div class="preview" [class.vazio]="!resumo()">
+          @if (resumo(); as s) {
+            <div class="preview-line">
+              <b>{{ s.blocos }}</b> bloco(s) de talhão · <b>{{ s.amostras }}</b> amostras · <b>{{ s.individuos }}</b> indivíduos · fases reconhecidas:
+              @for (f of s.fases; track f) {
+                <span class="stage-pill">{{ f }}</span>
+              }
+            </div>
+            @if (s.fasesAusentes.length > 0) {
+              <div class="preview-warn">Fases sem dados no texto (ficarão com zero): {{ s.fasesAusentes.join(', ') }}</div>
+            }
+            @if (modo() === 'replace' && s.blocos < 2) {
+              <div class="preview-warn">Para substituir todos os talhões são necessários pelo menos 2 blocos.</div>
+            }
+          } @else {
+            <div class="preview-warn">Nenhuma linha de fase reconhecida. Use os códigos do cenário ({{ codigosFases() }}).</div>
+          }
+          @if (r.avisos.length > 0) {
+            <ul class="avisos">
+              @for (a of r.avisos.slice(0, 6); track $index) {
+                <li>{{ a }}</li>
+              }
+              @if (r.avisos.length > 6) {
+                <li>… e mais {{ r.avisos.length - 6 }} aviso(s).</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+
+    <footer class="modal-foot">
+      <span class="muted foot-note">Sincroniza com PUT /api/cenarios/:id/coleta em uma única transação.</span>
+      <div class="spacer"></div>
+      <button type="button" class="btn" (click)="fechar()">Cancelar</button>
+      <button type="button" class="btn btn-dark" [disabled]="!podeImportar()" (click)="importar()">
+        {{ importando() ? 'Importando…' : 'Processar e importar' }}
+      </button>
+    </footer>
+  </div>
+</div>

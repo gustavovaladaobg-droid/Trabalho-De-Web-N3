@@ -1,0 +1,285 @@
+<div class="modal-backdrop" (click)="fechar()">
+  <div class="modal wizard" role="dialog" aria-modal="true" aria-labelledby="wizard-title" (click)="$event.stopPropagation()">
+    <!-- Cabeçalho com indicador de etapas (StepperHeader) -->
+    <header class="modal-head">
+      <div class="head-text">
+        <div class="stepper-bar" aria-label="Progresso do assistente">
+          <span class="eyebrow">Etapa {{ etapa() }} de 3</span>
+          <ol class="steps">
+            <li [class.done]="etapa() > 1" [class.current]="etapa() === 1">Cultura</li>
+            <li [class.done]="etapa() > 2" [class.current]="etapa() === 2">Praga</li>
+            <li [class.current]="etapa() === 3">Amostragem</li>
+          </ol>
+        </div>
+        @switch (etapa()) {
+          @case (1) {
+            <h2 id="wizard-title">Selecione a Cultura Agrícola</h2>
+            <p>Escolha a cultura hospedeira para parametrizar a tabela de vida e a análise de fator-chave.</p>
+          }
+          @case (2) {
+            <h2 id="wizard-title">Selecione a Praga-Alvo</h2>
+            <p>Defina a praga monitorada em {{ cultura()?.nome }} para prosseguir ao dimensionamento.</p>
+          }
+          @case (3) {
+            <h2 id="wizard-title">Dimensionamento Amostral (Talhões e Amostras)</h2>
+            <p>Defina a quantidade de talhões avaliados e o número de amostras coletadas por talhão para {{ praga()?.nomeComum }}.</p>
+          }
+        }
+      </div>
+      <div class="head-actions">
+        @if (etapa() === 3) {
+          <button type="button" class="btn btn-sm" (click)="selecao.voltarParaPragas()">← Trocar praga</button>
+        }
+        @if (etapa() >= 2) {
+          <button type="button" class="btn btn-sm" (click)="selecao.voltarParaCulturas()">Trocar cultura</button>
+        }
+        @if (podeFechar()) {
+          <button type="button" class="icon-btn" (click)="fechar()" aria-label="Fechar assistente">×</button>
+        }
+      </div>
+    </header>
+
+    <!-- Banner de contexto (ContextBanner) -->
+    @if (etapa() >= 2 && cultura(); as c) {
+      <div class="context-banner">
+        <div class="ctx">
+          <img [src]="c.imagem" [alt]="c.nome" />
+          <div class="ellipsis">
+            <div class="eyebrow ctx-label">Cultura selecionada</div>
+            <div class="ctx-name"><span class="serif">{{ c.nome }}</span> <span class="sci">({{ c.nomeCientifico }})</span></div>
+            <div class="ctx-desc ellipsis">{{ c.descricao }}</div>
+          </div>
+        </div>
+        @if (etapa() === 3 && praga(); as p) {
+          <div class="ctx-divider"></div>
+          <div class="ctx">
+            <img [src]="p.imagem" [alt]="p.nomeComum" />
+            <div class="ellipsis">
+              <div class="eyebrow ctx-label">Praga-alvo selecionada</div>
+              <div class="ctx-name"><span class="serif">{{ p.nomeComum }}</span> <span class="sci">({{ p.nomeCientifico }})</span></div>
+              <div class="ctx-desc ellipsis">{{ p.ordem }} · Fase crítica típica: {{ p.faseCriticaTipica ?? '–' }}</div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="modal-body">
+      @if (!selecao.catalogoCarregado()) {
+        <div class="empty-state">
+          <h3>{{ selecao.carregandoCatalogo() ? 'Carregando catálogo do PostgreSQL…' : 'Catálogo indisponível' }}</h3>
+          <p>GET /api/catalogo/culturas</p>
+          @if (!selecao.carregandoCatalogo()) {
+            <button type="button" class="btn btn-dark" style="margin-top: 16px" (click)="selecao.carregarCatalogos(true)">Tentar novamente</button>
+          }
+        </div>
+      } @else {
+        @switch (etapa()) {
+          <!-- ===================== Etapa 1: culturas (RF001) ===================== -->
+          @case (1) {
+            <div class="card-grid">
+              @for (c of selecao.culturas(); track c.id) {
+                <button type="button" class="pick-card cultura-card" (click)="escolherCultura(c)">
+                  <div class="pick-media">
+                    <img [src]="c.imagem" [alt]="c.nome" loading="lazy" />
+                    <span class="family-badge">{{ c.familia }}</span>
+                  </div>
+                  <div class="pick-body">
+                    <h3>{{ c.nome }}</h3>
+                    <div class="sci">{{ c.nomeCientifico }}</div>
+                    <p class="pick-desc">{{ c.descricao }}</p>
+                  </div>
+                  <div class="pick-foot">
+                    <span class="mono pick-count">{{ c.qtdPragas }} pragas catalogadas</span>
+                    <span class="pick-cta">Selecionar →</span>
+                  </div>
+                </button>
+              }
+            </div>
+          }
+
+          <!-- ===================== Etapa 2: pragas (RF002) ===================== -->
+          @case (2) {
+            <div class="card-grid">
+              @for (p of cultura()?.pragas ?? []; track p.id) {
+                <button type="button" class="pick-card praga-card" (click)="escolherPraga(p)">
+                  <div class="pick-media">
+                    <img [src]="p.imagem" [alt]="p.nomeComum" loading="lazy" />
+                    @if (p.faseCriticaTipica) {
+                      <span class="badge-critico critico-badge">Crítico: {{ p.faseCriticaTipica }}</span>
+                    }
+                  </div>
+                  <div class="pick-body">
+                    <h3>{{ p.nomeComum }}</h3>
+                    <div class="sci">{{ p.nomeCientifico }}</div>
+                    <div class="ordem mono">{{ p.ordem }}</div>
+                    <p class="pick-desc">{{ p.descricao }}</p>
+                    <div class="stage-pills" [title]="'Fases da Tabela de Vida: ' + fasesResumo(p)">
+                      @for (f of p.fasesSugeridas; track f.codigo; let ultima = $last) {
+                        <span class="stage-pill">{{ f.codigo }}</span>
+                        @if (!ultima) {
+                          <span class="stage-arrow">→</span>
+                        }
+                      }
+                    </div>
+                  </div>
+                  <div class="pick-foot">
+                    <span class="pick-cta">Dimensionar amostragem →</span>
+                  </div>
+                </button>
+              } @empty {
+                <div class="empty-state">Nenhuma praga cadastrada para esta cultura.</div>
+              }
+            </div>
+          }
+
+          <!-- ===================== Etapa 3: identificação e dimensionamento (RF003) ===================== -->
+          @case (3) {
+            <div class="form-wrap">
+              <section class="form-card id-card">
+                <div class="field nome">
+                  <label for="nomeCenario">Nome do cenário analítico (marcha analítica)</label>
+                  <input
+                    id="nomeCenario"
+                    class="input"
+                    maxlength="220"
+                    [class.invalid]="tentouEnviar() && !nomeCenario().trim()"
+                    [ngModel]="nomeCenario()"
+                    (ngModelChange)="nomeCenario.set($event)"
+                    placeholder="Ex.: Safra 2026/27 · Talhões irrigados"
+                  />
+                </div>
+                <div class="field">
+                  <label for="criadoPor">Criado por (usuário / agrônomo responsável)</label>
+                  <input
+                    id="criadoPor"
+                    class="input"
+                    maxlength="150"
+                    list="lista-usuarios"
+                    [class.invalid]="tentouEnviar() && !criadoPor().trim()"
+                    [ngModel]="criadoPor()"
+                    (ngModelChange)="criadoPor.set($event)"
+                    placeholder="Nome do agrônomo"
+                  />
+                  <datalist id="lista-usuarios">
+                    @for (u of selecao.usuarios(); track u.id) {
+                      <option [value]="u.nome">{{ u.cargo }}</option>
+                    }
+                  </datalist>
+                </div>
+                <div class="field">
+                  <label for="area">Área experimental UniRV (posição inicial dos talhões)</label>
+                  <select id="area" class="select" [ngModel]="areaId()" (ngModelChange)="areaId.set($event)">
+                    @for (a of selecao.areas(); track a.id) {
+                      <option [value]="a.id">{{ a.nomeCurto }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="obs">Observações técnicas (opcional)</label>
+                  <input id="obs" class="input" maxlength="4000" [ngModel]="observacoes()" (ngModelChange)="observacoes.set($event)" placeholder="Híbrido, estádio fenológico, método de amostragem…" />
+                </div>
+              </section>
+
+              <div class="dim-grid">
+                <section class="form-card">
+                  <span class="pill pill-green pill-mono">Unidades de área</span>
+                  <h3>Número de talhões</h3>
+                  <p class="muted">Quantidade de talhões avaliados no experimento (mínimo de 2 talhões para regressão linear e erro padrão).</p>
+                  <div class="stepper">
+                    <button type="button" class="step-btn" (click)="ajustar('talhoes', -1)" [disabled]="numTalhoes() <= limitesTalhoes.min" aria-label="Diminuir talhões">−</button>
+                    <input
+                      type="number"
+                      class="input step-input mono"
+                      [min]="limitesTalhoes.min"
+                      [max]="limitesTalhoes.max"
+                      [ngModel]="numTalhoes()"
+                      (ngModelChange)="definir('talhoes', $event)"
+                      (blur)="corrigir('talhoes')"
+                      aria-label="Número de talhões"
+                    />
+                    <button type="button" class="step-btn" (click)="ajustar('talhoes', 1)" [disabled]="numTalhoes() >= limitesTalhoes.max" aria-label="Aumentar talhões">+</button>
+                    <span class="muted">talhões <small>(2 a 50)</small></span>
+                  </div>
+                  <div class="chips">
+                    <span class="label-caps">Valores rápidos:</span>
+                    @for (v of atalhosTalhoes; track v) {
+                      <button type="button" class="chip mono" [class.active]="numTalhoes() === v" (click)="numTalhoes.set(v)">{{ v }}</button>
+                    }
+                  </div>
+                </section>
+
+                <section class="form-card">
+                  <span class="pill pill-green pill-mono">Pontos de coleta</span>
+                  <h3>Número de amostras por talhão</h3>
+                  <p class="muted">Quantidade de pontos amostrais georreferenciados coletados dentro de cada talhão.</p>
+                  <div class="stepper">
+                    <button type="button" class="step-btn" (click)="ajustar('amostras', -1)" [disabled]="numAmostras() <= limitesAmostras.min" aria-label="Diminuir amostras">−</button>
+                    <input
+                      type="number"
+                      class="input step-input mono"
+                      [min]="limitesAmostras.min"
+                      [max]="limitesAmostras.max"
+                      [ngModel]="numAmostras()"
+                      (ngModelChange)="definir('amostras', $event)"
+                      (blur)="corrigir('amostras')"
+                      aria-label="Amostras por talhão"
+                    />
+                    <button type="button" class="step-btn" (click)="ajustar('amostras', 1)" [disabled]="numAmostras() >= limitesAmostras.max" aria-label="Aumentar amostras">+</button>
+                    <span class="muted">amostras / talhão <small>(1 a 100)</small></span>
+                  </div>
+                  <div class="chips">
+                    <span class="label-caps">Valores rápidos:</span>
+                    @for (v of atalhosAmostras; track v) {
+                      <button type="button" class="chip mono" [class.active]="numAmostras() === v" (click)="numAmostras.set(v)">{{ v }}</button>
+                    }
+                  </div>
+                </section>
+              </div>
+
+              <section class="form-card summary-card-effort">
+                <div class="effort">
+                  <span>Talhões: <b class="mono">{{ numTalhoes() }}</b></span>
+                  <span class="op">×</span>
+                  <span>Amostras / talhão: <b class="mono">{{ numAmostras() }}</b></span>
+                  <span class="op">=</span>
+                  <span class="pill pill-accent effort-pill">Total de pontos amostrais: <b class="mono">{{ totalPontos() }} pontos</b></span>
+                  <span class="op">×</span>
+                  <span>Fases: <b class="mono">{{ qtdFases() }}</b></span>
+                  <span class="op">=</span>
+                  <span class="pill effort-pill">Células de contagem: <b class="mono">{{ totalCelulas() }}</b></span>
+                </div>
+                @if (praga(); as p) {
+                  <div class="fases-preview">
+                    <span class="label-caps">Fases da tabela de vida:</span>
+                    @for (f of p.fasesSugeridas; track f.codigo) {
+                      <span class="stage-pill" [title]="f.label">{{ f.label }}</span>
+                    }
+                  </div>
+                }
+                @if (tentouEnviar() && erros().length > 0) {
+                  <ul class="erros">
+                    @for (e of erros(); track e) {
+                      <li>{{ e }}</li>
+                    }
+                  </ul>
+                }
+              </section>
+
+              <div class="form-actions">
+                <button type="button" class="btn btn-lg" (click)="selecao.voltarParaPragas()">← Voltar para pragas</button>
+                <div class="spacer"></div>
+                <button type="button" class="btn btn-lg btn-confirm-zerado" [disabled]="!!criando()" (click)="confirmarParametrizacao(false)">
+                  {{ criando() === 'zerado' ? 'Criando…' : 'Iniciar com planilha zerada' }}
+                </button>
+                <button type="button" class="btn btn-lg btn-dark btn-confirm" [disabled]="!!criando()" (click)="confirmarParametrizacao(true)">
+                  {{ criando() === 'demo' ? 'Criando no PostgreSQL…' : 'Iniciar com dados experimentais (' + numTalhoes() + ' × ' + numAmostras() + ') →' }}
+                </button>
+              </div>
+            </div>
+          }
+        }
+      }
+    </div>
+  </div>
+</div>

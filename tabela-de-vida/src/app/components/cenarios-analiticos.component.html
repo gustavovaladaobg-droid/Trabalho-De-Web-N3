@@ -1,0 +1,233 @@
+<section class="card card-pad central">
+  <div class="toolbar">
+    <div>
+      <h2 class="section-title">Cenários Analíticos</h2>
+      <p class="muted toolbar-sub">{{ cenarios().length }} marchas analíticas no PostgreSQL · clique na linha para expandir</p>
+    </div>
+    <div class="spacer"></div>
+    <div class="search">
+      <input
+        class="input"
+        type="search"
+        placeholder="Buscar cenário, usuário, cultura ou praga"
+        [ngModel]="busca()"
+        (ngModelChange)="busca.set($event)"
+        aria-label="Buscar cenários"
+      />
+      @if (busca()) {
+        <button type="button" class="search-clear" (click)="busca.set('')" aria-label="Limpar busca">×</button>
+      }
+    </div>
+    <button type="button" class="btn btn-sm" (click)="expandirTodos()">Expandir todos</button>
+    <button type="button" class="btn btn-sm" (click)="recolherTodos()">Recolher todos</button>
+    <button type="button" class="btn btn-dark" (click)="novoCenario()">+ Novo Cenário Analítico</button>
+  </div>
+
+  <div class="accordion-list">
+    @for (c of cenariosFiltrados(); track c.id) {
+      @let resumo = resumos().get(c.id);
+      @let aberto = isExpanded(c.id);
+      <article class="accordion" [class.open]="aberto" [class.ativo]="c.id === lifeTable.cenarioAtivoId()">
+        <!-- Linha única (AccordionSummary) -->
+        <div
+          class="accordion-summary"
+          role="button"
+          tabindex="0"
+          [attr.aria-expanded]="aberto"
+          (click)="alternar(c.id)"
+          (keydown.enter)="alternar(c.id)"
+          (keydown.space)="$event.preventDefault(); alternar(c.id)"
+        >
+          <span class="arrow">{{ aberto ? '▾' : '▸' }}</span>
+          @if (c.id === lifeTable.cenarioAtivoId()) {
+            <span class="badge-ativo" title="Cenário em execução">● ATIVO</span>
+          } @else {
+            <span class="status-dot" title="Cenário inativo"></span>
+          }
+          <span class="nome serif ellipsis" [title]="c.nome">{{ c.nome }}</span>
+          <span class="pill ellipsis cult-praga" [title]="c.culturaNome + ' · ' + c.pragaNomeComum">{{ c.culturaNome }} · {{ c.pragaNomeComum }}</span>
+          <span class="pill pill-green pill-mono dims" title="Talhões × amostras por talhão">{{ c.numTalhoes }}T × {{ c.numAmostrasPorTalhao }}A</span>
+          <span class="autor ellipsis" [title]="'Criado por ' + c.usuarioNome">{{ c.usuarioNome }}</span>
+          <span class="data mono">{{ c.criadoEm | dataHora }}</span>
+          <button type="button" class="btn btn-dark btn-sm btn-open-coleta" (click)="abrirColeta(c, 1, $event)">Abrir Coleta →</button>
+        </div>
+
+        <!-- Detalhes (AccordionBody) -->
+        @if (aberto) {
+          <div class="accordion-body">
+            <dl class="meta-grid">
+              <div>
+                <dt>Nome do cenário</dt>
+                <dd>{{ c.nome }}</dd>
+              </div>
+              <div>
+                <dt>Criado por (usuário)</dt>
+                <dd>{{ c.usuarioNome }}</dd>
+              </div>
+              <div>
+                <dt>Cultura</dt>
+                <dd>{{ c.culturaNome }} <span class="sci">({{ c.culturaNomeCientifico }})</span></dd>
+              </div>
+              <div>
+                <dt>Praga</dt>
+                <dd>{{ c.pragaNomeComum }} <span class="sci">({{ c.pragaNomeCientifico }})</span></dd>
+              </div>
+              <div>
+                <dt>Talhões</dt>
+                <dd>{{ c.numTalhoes }} talhões</dd>
+              </div>
+              <div>
+                <dt>Amostras por talhão</dt>
+                <dd>{{ c.numAmostrasPorTalhao }} amostras ({{ c.numTalhoes * c.numAmostrasPorTalhao }} pontos)</dd>
+              </div>
+              <div>
+                <dt>Data e hora de criação</dt>
+                <dd class="mono">{{ c.criadoEm | dataHora }}</dd>
+              </div>
+              <div>
+                <dt>Estágio crítico / mortalidade</dt>
+                <dd>
+                  @if (resumo?.estagioCritico; as critico) {
+                    <b class="critico">{{ critico.label }}</b> · {{ resumo?.mortalidadeTotalMedia | pct: 1 }} (K̄ = {{ resumo?.kTotalMedioTalhoes | num }})
+                  } @else {
+                    <span class="muted">Sem contagens suficientes</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Área experimental</dt>
+                <dd>{{ c.areaExperimentalNome ?? '–' }}</dd>
+              </div>
+              <div>
+                <dt>Fases do ciclo (x)</dt>
+                <dd class="fases">
+                  @for (f of c.fases; track f.codigo) {
+                    <span class="stage-pill">{{ f.codigo }}</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>Última atualização</dt>
+                <dd class="mono">{{ c.atualizadoEm | dataHora }}</dd>
+              </div>
+              <div class="wide">
+                <dt>Observações técnicas</dt>
+                <dd>{{ c.observacoes || '–' }}</dd>
+              </div>
+            </dl>
+
+            @if (resumo?.estagioCritico; as critico) {
+              <div class="diagnostico">
+                <span class="badge-critico">Estágio crítico</span>
+                <div>
+                  <b>{{ critico.label }}</b> é o fator-chave pelo critério de Podoler &amp; Rogers (1975): maior inclinação de k<sub>x</sub> sobre
+                  K<sub>total</sub> (b = <span class="mono">{{ critico.b | num }}</span>, r = <span class="mono">{{ critico.r | num }}</span>) entre
+                  {{ resumo?.talhoesValidos }} talhões.
+                </div>
+              </div>
+            }
+
+            @let previa = previas().get(c.id);
+            @if (previa && previa.talhoes.length > 0) {
+              <div class="previa">
+                <div class="label-caps previa-title">Prévia de L<sub>x</sub> (indivíduos vivos no início da fase) por talhão</div>
+                <div class="table-wrap previa-table">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Fase</th>
+                        @for (n of previa.talhoes; track n) {
+                          <th>T{{ n }}</th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (linha of previa.linhas; track linha.codigo) {
+                        <tr>
+                          <td><span class="code-badge" [title]="linha.label">{{ linha.codigo }}</span></td>
+                          @for (v of linha.valores; track $index) {
+                            <td class="num">{{ v }}</td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+
+            <div class="etapas-box">
+              <div class="label-caps">Ir para etapa da marcha analítica:</div>
+              <div class="row">
+                @for (e of etapas; track e.id) {
+                  <button type="button" class="btn btn-sm" [class.btn-green]="e.id === 1" (click)="abrirColeta(c, e.id)">{{ e.rotulo }}</button>
+                }
+              </div>
+            </div>
+
+            @if (editandoId() === c.id) {
+              <form class="edit-form-box" (ngSubmit)="salvarEdicao(c)">
+                <div class="field">
+                  <label [for]="'nome-' + c.id">Nome do cenário</label>
+                  <input class="input" [id]="'nome-' + c.id" name="nome" maxlength="220" [ngModel]="form().nome" (ngModelChange)="atualizarCampo('nome', $event)" required />
+                </div>
+                <div class="field">
+                  <label [for]="'autor-' + c.id">Criado por (usuário / agrônomo)</label>
+                  <input class="input" [id]="'autor-' + c.id" name="usuarioNome" maxlength="150" list="usuarios-central" [ngModel]="form().usuarioNome" (ngModelChange)="atualizarCampo('usuarioNome', $event)" required />
+                  <datalist id="usuarios-central">
+                    @for (u of selecao.usuarios(); track u.id) {
+                      <option [value]="u.nome"></option>
+                    }
+                  </datalist>
+                </div>
+                <div class="field">
+                  <label [for]="'data-' + c.id">Data e hora de criação</label>
+                  <input class="input mono" type="datetime-local" [id]="'data-' + c.id" name="criadoEm" [ngModel]="form().criadoEm" (ngModelChange)="atualizarCampo('criadoEm', $event)" required />
+                </div>
+                <div class="field wide">
+                  <label [for]="'obs-' + c.id">Observações técnicas</label>
+                  <textarea class="textarea" [id]="'obs-' + c.id" name="observacoes" rows="2" maxlength="4000" [ngModel]="form().observacoes" (ngModelChange)="atualizarCampo('observacoes', $event)"></textarea>
+                </div>
+                <div class="edit-actions wide">
+                  <button type="button" class="btn btn-sm" (click)="editandoId.set(null)">Cancelar</button>
+                  <button type="submit" class="btn btn-dark btn-sm" [disabled]="!formValido() || ocupadoId() === c.id">
+                    {{ ocupadoId() === c.id ? 'Salvando…' : 'Salvar alterações' }}
+                  </button>
+                </div>
+              </form>
+            }
+
+            <div class="accordion-actions">
+              <button type="button" class="link-btn" (click)="iniciarEdicao(c)" [disabled]="editandoId() === c.id">Editar dados do cenário</button>
+              <span class="dot-sep">•</span>
+              <button type="button" class="link-btn" (click)="duplicar(c)" [disabled]="ocupadoId() === c.id">Duplicar cenário</button>
+              <span class="dot-sep">•</span>
+              <button
+                type="button"
+                class="link-btn danger"
+                (click)="remover(c)"
+                [disabled]="!podeExcluir() || ocupadoId() === c.id"
+                [title]="podeExcluir() ? 'Remove o cenário e seus dados em cascata' : 'O último cenário não pode ser excluído'"
+              >
+                Excluir cenário
+              </button>
+              <div class="spacer"></div>
+              <button type="button" class="btn btn-dark btn-sm" (click)="abrirColeta(c, 1)">Abrir Coleta deste Cenário →</button>
+            </div>
+          </div>
+        }
+      </article>
+    } @empty {
+      <div class="empty-state">
+        @if (busca()) {
+          <h3>Nenhum cenário encontrado</h3>
+          <p>Nada corresponde a "{{ busca() }}" em nome, usuário, cultura, praga ou observações.</p>
+        } @else {
+          <h3>Nenhum cenário cadastrado</h3>
+          <p>Crie a primeira marcha analítica pelo assistente de 3 etapas.</p>
+          <button type="button" class="btn btn-dark" style="margin-top: 16px" (click)="novoCenario()">+ Novo Cenário Analítico</button>
+        }
+      </div>
+    }
+  </div>
+</section>

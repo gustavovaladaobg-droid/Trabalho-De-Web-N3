@@ -1,0 +1,190 @@
+@if (cenario(); as c) {
+  <section class="card card-pad stack">
+    <div>
+      <h2 class="section-title">1. Coleta de Amostras (Entrada de Dados)</h2>
+      <p class="section-subtitle">
+        Informe as contagens observadas por amostra. Cada alteração é gravada no PostgreSQL e todos os cálculos ecológicos são atualizados na hora.
+        Convenção da planilha: em cada fase imatura conta-se o número de indivíduos mortos naquela fase; na fase adulta, os sobreviventes.
+      </p>
+    </div>
+
+    <!-- Dimensionamento e fases do ciclo de vida (StagesBar) -->
+    <div class="controls-grid">
+      <div class="panel dim-panel">
+        <span class="label-caps">Dimensionamento</span>
+        <div class="row">
+          <label class="mini-field">
+            <span>Talhões</span>
+            <input class="input input-sm input-mono" type="number" min="2" max="50" [ngModel]="dimTalhoes()" (ngModelChange)="dimTalhoes.set(+$event)" />
+          </label>
+          <label class="mini-field">
+            <span>Amostras / talhão</span>
+            <input class="input input-sm input-mono" type="number" min="1" max="100" [ngModel]="dimAmostras()" (ngModelChange)="dimAmostras.set(+$event)" />
+          </label>
+          <button type="button" class="btn btn-sm" [class.btn-dark]="dimensoesAlteradas()" [disabled]="ocupado() || !dimensoesAlteradas()" (click)="dimensionar()">
+            Dimensionar amostragem
+          </button>
+        </div>
+      </div>
+
+      <div class="panel stages-panel">
+        <div class="row stages-head">
+          <span class="label-caps">Fases do ciclo de vida (x)</span>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-dark btn-sm" [disabled]="ocupado()" (click)="adicionarProximo()">{{ proximoEstagio().rotuloBotao }}</button>
+        </div>
+        <div class="stages-chips">
+          @for (f of fases(); track f.codigo; let ultima = $last) {
+            <span class="stage-chip" [class.fixed]="f.isInitial || f.isTerminal" [title]="f.label">
+              <b class="mono">{{ f.codigo }}</b>
+              <span class="chip-label">{{ f.label }}</span>
+              @if (!f.isInitial && !f.isTerminal) {
+                <button type="button" class="chip-x" (click)="removerEstagio(f.codigo, f.label)" [disabled]="ocupado()" [attr.aria-label]="'Remover ' + f.label">×</button>
+              }
+            </span>
+            @if (!ultima) {
+              <span class="stage-arrow">→</span>
+            }
+          }
+        </div>
+        <form class="row add-stage" (ngSubmit)="adicionarEstagio()">
+          <input class="input input-sm input-mono code-in" name="codigo" placeholder="Código (Pu)" maxlength="20" [ngModel]="novoCodigo()" (ngModelChange)="novoCodigo.set($event)" />
+          <input class="input input-sm name-in" name="nome" placeholder="Nome (ex.: Pupa)" maxlength="50" [ngModel]="novoNome()" (ngModelChange)="novoNome.set($event)" />
+          <select class="select input-sm pos-in" name="antesDe" [ngModel]="novoAntesDe()" (ngModelChange)="novoAntesDe.set($event)" aria-label="Inserir antes de">
+            <option value="">Inserir antes do Adulto</option>
+            @for (f of fasesInsercao(); track f.codigo) {
+              @if (!f.isTerminal) {
+                <option [value]="f.codigo">Inserir antes de {{ f.codigo }}</option>
+              }
+            }
+          </select>
+          <button type="submit" class="btn btn-sm" [disabled]="ocupado() || !novoCodigo().trim()">Adicionar estágio</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Seletor de talhões (PlotSelector) -->
+    <div class="plot-bar">
+      <div class="plot-bar-head">
+        <span class="label-caps">Talhão ativo:</span>
+        <span class="plot-current">{{ talhao()?.nome }}</span>
+        <span class="muted plot-info">
+          Σ indivíduos: <b class="mono">{{ tabela()?.L0 ?? 0 }}</b> · {{ talhao()?.amostras?.length ?? 0 }} amostras georreferenciadas
+          @if (areaDoTalhao(); as area) {
+            · {{ area.nomeCurto }}
+          }
+        </span>
+      </div>
+      <div class="plot-tabs">
+        @for (t of talhoes(); track t.numero; let i = $index) {
+          <button type="button" class="plot-tab" [class.active]="i === indiceTalhao()" (click)="selecionarTalhao(i)">
+            <span class="num">{{ t.numero < 10 ? '0' + t.numero : t.numero }}</span>{{ t.nome }}
+          </button>
+        }
+        <button type="button" class="plot-tab add" [disabled]="ocupado()" (click)="novoTalhao()">+ Novo Talhão</button>
+      </div>
+    </div>
+
+    <!-- Matriz de contagens (SamplesGrid) -->
+    @if (talhao(); as t) {
+      <div class="table-wrap matrix-wrap">
+        <table class="data-table matrix">
+          <thead>
+            <tr>
+              <th class="sticky-left">Fase de desenvolvimento</th>
+              @for (i of indices(); track i) {
+                @let amostra = t.amostras[i];
+                <th class="sample-th" [class.foco]="i === amostraFoco()" (click)="focarAmostra(i)" [title]="amostra?.observacao ?? ''">
+                  <div class="sample-name">Amostra {{ i + 1 }} <span class="geo-dot" [class.off]="!amostra"></span></div>
+                  <div class="sample-gps mono">
+                    @if (amostra) {
+                      {{ amostra.latitude | num: 5 }}, {{ amostra.longitude | num: 5 }}
+                    } @else {
+                      sem GPS
+                    }
+                  </div>
+                </th>
+              }
+              <th class="sticky-right sum-th">Σ amostras · L<sub>x</sub> · Δ próx.</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of fases(); track f.codigo; let r = $index) {
+              @let linha = tabela()?.rows?.[r];
+              <tr>
+                <td class="sticky-left">
+                  <span class="stage-cell">
+                    <span class="code-badge">{{ f.codigo }}</span>
+                    <span class="stage-label">{{ f.label }}</span>
+                  </span>
+                </td>
+                @for (i of indices(); track i) {
+                  <td class="cell" [class.foco]="i === amostraFoco()">
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      class="cell-input mono"
+                      [attr.data-cell]="r + '-' + i"
+                      [value]="valor(f.codigo, i)"
+                      (input)="aoDigitar(f.codigo, i, $event)"
+                      (blur)="aoSair(f.codigo, i, $event)"
+                      (focus)="focarAmostra(i)"
+                      (keydown)="navegar($event, r, i)"
+                      [attr.aria-label]="f.codigo + ', amostra ' + (i + 1)"
+                    />
+                  </td>
+                }
+                <td class="sticky-right sum-cell">
+                  <span class="sum-main mono" title="Σ das amostras (RN010)">{{ soma(f.codigo) }}</span>
+                  <span class="sum-lx mono" title="Lx: vivos no início da fase">L<sub>x</sub> {{ linha?.Lx ?? 0 }}</span>
+                  @if (linha && !linha.isTerminal) {
+                    <span class="sum-var mono" [class.neg]="(linha.q100 ?? 0) > 0" title="Variação percentual de Lx para a fase seguinte">
+                      {{ (linha.q100 ?? 0) > 0 ? '−' : '' }}{{ linha.q100 | num: 1 }}%
+                    </span>
+                  } @else {
+                    <span class="sum-var mono">sobrev.</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Resumo do talhão -->
+      <div class="summary-row">
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="label-caps">Total de ovos iniciais (L₀)</span>
+            <div class="value mono-value">{{ tabela()?.L0 ?? 0 }}</div>
+          </div>
+          <div class="summary-card">
+            <span class="label-caps">Adultos sobreviventes</span>
+            <div class="value">{{ tabela()?.adultos ?? 0 }}</div>
+          </div>
+          <div class="summary-card red">
+            <span class="label-caps">Mortalidade total</span>
+            <div class="value">{{ tabela()?.mortalidadeTotal | pct }}</div>
+          </div>
+          <div class="summary-card amber">
+            <span class="label-caps">K total (Varley &amp; Gradwell)</span>
+            <div class="value">{{ tabela()?.kTotal | num }}</div>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn btn-danger"
+          [disabled]="ocupado() || talhoes().length <= 2"
+          [title]="talhoes().length <= 2 ? 'Mínimo de 2 talhões' : 'Remove o talhão, suas amostras e contagens'"
+          (click)="excluirTalhao()"
+        >
+          Excluir {{ t.nome }}
+        </button>
+      </div>
+    }
+  </section>
+
+  <app-mapa-coleta [amostraFoco]="amostraFoco()" (amostraFocoChange)="amostraFoco.set($event)" />
+}

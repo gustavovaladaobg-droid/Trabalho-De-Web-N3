@@ -1,0 +1,211 @@
+<section class="card card-pad stack">
+  <div class="head">
+    <div>
+      <h2 class="section-title">2. Tabela de Vida Ecológica · {{ tabela()?.nome }}</h2>
+      <p class="section-subtitle">
+        Sobrevivência (L<sub>x</sub>, l<sub>x</sub>), mortes (d<sub>x</sub>), mortalidade aparente (100q<sub>x</sub>), real (100r<sub>x</sub>),
+        sobrevivência na fase (S<sub>x</sub>) e mortalidade logarítmica k<sub>x</sub> = log<sub>10</sub>L<sub>x</sub> − log<sub>10</sub>L<sub>x+1</sub>.
+      </p>
+    </div>
+    <app-conferencia-backend rotulo="K total do talhão" [valor]="tabela()?.kTotal" />
+  </div>
+
+  <!-- Convenção de 100rx (ModeToggle100rx) -->
+  <div class="mode-row">
+    <span class="label-caps">Cálculo de 100r<sub>x</sub>:</span>
+    <div class="mode-toggle" role="group" aria-label="Convenção de cálculo de 100rx">
+      <button type="button" class="green" [class.active]="!planilha()" (click)="definirModo(false)">Padrão ecológico (d<sub>x</sub> / L<sub>0</sub> do talhão)</button>
+      <button type="button" class="green" [class.active]="planilha()" (click)="definirModo(true)">Convenção da planilha (d<sub>x</sub> / L<sub>0</sub> do Talhão 1)</button>
+    </div>
+    @if (planilha()) {
+      <span class="muted mode-note">Referência estática da planilha dados.xlsx: L<sub>0</sub> do Talhão 1 = <b class="mono">{{ referenciaTalhao1() }}</b> ovos.</span>
+    }
+  </div>
+
+  <div class="plot-bar">
+    <div class="plot-bar-head">
+      <span class="label-caps">Talhão em visualização:</span>
+      <span class="plot-current">{{ tabela()?.nome }}</span>
+    </div>
+    <div class="plot-tabs">
+      @for (t of talhoes(); track t.numero; let i = $index) {
+        <button type="button" class="plot-tab" [class.active]="i === indice()" (click)="selecionar(i)">
+          <span class="num">{{ t.numero < 10 ? '0' + t.numero : t.numero }}</span>{{ t.nome }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (tabela(); as tb) {
+    @if (!tb.valido) {
+      <div class="empty-state panel">
+        <h3>{{ tb.nome }} ainda não tem contagens</h3>
+        <p>Lance as contagens por amostra na aba 1 (Coleta &amp; Amostras) ou importe a planilha para calcular a tabela de vida.</p>
+      </div>
+    } @else {
+      <!-- Tabela natural (LifeTableGrid) -->
+      <div class="table-block">
+        <div class="table-caption natural">Tabela natural (observada)</div>
+        <div class="table-wrap">
+          <table class="data-table life">
+            <thead>
+              <tr>
+                <th>Fase (x)</th>
+                <th title="Σ das contagens das amostras">Soma</th>
+                <th>L<sub>x</sub></th>
+                <th>d<sub>x</sub></th>
+                <th>l<sub>x</sub> (%)</th>
+                <th class="q-col">100q<sub>x</sub> (%)</th>
+                <th>100r<sub>x</sub> (%)</th>
+                <th>S<sub>x</sub></th>
+                <th>k<sub>x</sub></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of tb.rows; track r.codigo) {
+                <tr [class.maior]="tb.estagioMaiorK?.codigo === r.codigo">
+                  <td>
+                    <span class="stage-cell"><span class="code-badge">{{ r.codigo }}</span>{{ r.label }}</span>
+                  </td>
+                  <td class="num">{{ r.soma }}</td>
+                  <td class="num strong">{{ r.Lx }}</td>
+                  <td class="num faint">{{ r.dx ?? '–' }}</td>
+                  <td class="num">{{ r.lxPct | num: 2 }}</td>
+                  <td class="num q-col">
+                    @if (r.isTerminal) {
+                      <span class="dash">–</span>
+                    } @else {
+                      <span class="q-bar-wrap">
+                        <span class="q-track"><span class="q-bar" [style.width.%]="larguraBarra(r.q100)"></span></span>
+                        <span class="q-val">{{ r.q100 | num }}</span>
+                      </span>
+                    }
+                  </td>
+                  <td class="num faint">{{ r.r100 | num }}</td>
+                  <td class="num">{{ r.Sx | num }}</td>
+                  <td class="num k-cell">
+                    {{ r.kx | num }}
+                    @if (tb.estagioMaiorK?.codigo === r.codigo) {
+                      <span class="badge-critico maior-k">Maior k</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total do ciclo</td>
+                <td class="num">{{ tb.L0 }}</td>
+                <td class="num"></td>
+                <td class="num">{{ tb.somaDx }}</td>
+                <td class="num"></td>
+                <td class="num"></td>
+                <td class="num" title="Σ 100rx">{{ (tb.somaDx / (tb.referenciaL0 || 1)) * 100 | num }}</td>
+                <td class="num"></td>
+                <td class="num">K = {{ tb.kTotal | num }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tabela padronizada -->
+      <div class="table-block">
+        <div class="table-caption padronizada">Tabela padronizada (base 1.000 ovos)</div>
+        <div class="table-wrap">
+          <table class="data-table life">
+            <thead>
+              <tr>
+                <th>Fase (x)</th>
+                <th>lx₂</th>
+                <th>dx₂</th>
+                <th>100qx₂ (%)</th>
+                <th>100rx₂ (%)</th>
+                <th title="Mortalidade marginal">MM₂ (%)</th>
+                <th>k₂</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of tb.rows; track r.codigo) {
+                <tr>
+                  <td>
+                    <span class="stage-cell"><span class="code-badge">{{ r.codigo }}</span>{{ r.label }}</span>
+                  </td>
+                  <td class="num strong green-num">{{ r.lx1000 | num: 1 }}</td>
+                  <td class="num faint">{{ r.dx1000 | num: 1 }}</td>
+                  <td class="num">{{ r.q100Std | num }}</td>
+                  <td class="num faint">{{ r.r100Std | num }}</td>
+                  <td class="num">{{ r.mmStd | num }}</td>
+                  <td class="num amber-num">{{ r.kStd | num }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Cartões de resumo (SummaryCards) -->
+      <div class="summary-grid">
+        <div class="summary-card">
+          <span class="label-caps">L₀ · ovos iniciais</span>
+          <div class="value">{{ tb.L0 }}</div>
+        </div>
+        <div class="summary-card green">
+          <span class="label-caps">Adultos sobreviventes</span>
+          <div class="value">{{ tb.adultos }}</div>
+          <div class="hint">Sobrevivência total: {{ (100 - tb.mortalidadeTotal) | pct }}</div>
+        </div>
+        <div class="summary-card">
+          <span class="label-caps">Σ d<sub>x</sub> · indivíduos mortos</span>
+          <div class="value">{{ tb.somaDx }}</div>
+        </div>
+        <div class="summary-card red">
+          <span class="label-caps">Mortalidade total acumulada</span>
+          <div class="value">{{ tb.mortalidadeTotal | pct }}</div>
+        </div>
+        <div class="summary-card amber">
+          <span class="label-caps">K total (Σ k<sub>x</sub> pré-adultos)</span>
+          <div class="value">{{ tb.kTotal | num }}</div>
+          @if (tb.estagioMaiorK; as m) {
+            <div class="hint">Maior k: {{ m.label }}</div>
+          }
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Memorial de fórmulas -->
+  <details class="memorial" open>
+    <summary>Memorial de fórmulas e convenção de contagem</summary>
+    <div class="memorial-grid">
+      <div>
+        <h4>Entrada (planilha dados.xlsx)</h4>
+        <ul>
+          <li><b>Soma</b> = Σ das contagens das A amostras da fase x no talhão.</li>
+          <li>Na fase imatura, a contagem registra os indivíduos que <b>morreram</b> naquela fase; no Adulto, os <b>sobreviventes</b>.</li>
+          <li><b>L<sub>x</sub></b> = Σ das somas da fase x até o Adulto (vivos no início da fase); L<sub>0</sub> = total de ovos.</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Indicadores por fase</h4>
+        <ul class="mono-list">
+          <li>d<sub>x</sub> = L<sub>x</sub> − L<sub>x+1</sub></li>
+          <li>l<sub>x</sub> = 100 · L<sub>x</sub> / L<sub>0</sub></li>
+          <li>100q<sub>x</sub> = 100 · d<sub>x</sub> / L<sub>x</sub></li>
+          <li>100r<sub>x</sub> = 100 · d<sub>x</sub> / L<sub>0</sub> <span class="muted">(planilha: L<sub>0</sub> do Talhão 1)</span></li>
+          <li>S<sub>x</sub> = L<sub>x+1</sub> / L<sub>x</sub></li>
+          <li>k<sub>x</sub> = log<sub>10</sub>L<sub>x</sub> − log<sub>10</sub>L<sub>x+1</sub> = −log<sub>10</sub>(1 − MM/100)</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Totais e proteções</h4>
+        <ul class="mono-list">
+          <li>K<sub>total</sub> = Σ k<sub>x</sub> = log<sub>10</sub>L<sub>0</sub> − log<sub>10</sub>L<sub>adulto</sub></li>
+          <li>Mortalidade total = 100 · (L<sub>0</sub> − L<sub>adulto</sub>) / L<sub>0</sub></li>
+          <li>lx₂ = 1.000 · L<sub>x</sub> / L<sub>0</sub>; dx₂ = 1.000 · d<sub>x</sub> / L<sub>0</sub></li>
+          <li>RN016: com L<sub>x</sub> ou L<sub>x+1</sub> = 0, log e razões valem 0.</li>
+        </ul>
+      </div>
+    </div>
+  </details>
+</section>

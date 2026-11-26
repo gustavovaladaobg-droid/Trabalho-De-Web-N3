@@ -1,0 +1,143 @@
+<section class="card card-pad stack mapa-card">
+  <div class="head">
+    <div>
+      <h2 class="section-title">Mapeamento Geolocalizado de Amostras · Áreas Experimentais UniRV (Rio Verde - GO)</h2>
+      <p class="section-subtitle">
+        Clique no mapa para levar as amostras do <b>{{ talhao()?.nome }}</b> até a região clicada, arraste um marcador numerado para ajustar uma amostra
+        ou use os cartões das estações para alocar o talhão.
+      </p>
+    </div>
+  </div>
+
+  <!-- Barra de visualização (ViewModeBtns + LayerToggle) -->
+  <div class="row toolbar">
+    <div class="segmented" role="group" aria-label="Enquadramento do mapa">
+      <button type="button" [class.active]="visao() === 'talhao'" (click)="mudarVisao('talhao')">Foco no talhão</button>
+      <button type="button" [class.active]="visao() === 'todos'" (click)="mudarVisao('todos')">Todos os talhões</button>
+      <button type="button" [class.active]="visao() === 'areas'" (click)="mudarVisao('areas')">Ver 4 áreas UniRV</button>
+    </div>
+    <div class="segmented" role="group" aria-label="Camada do mapa">
+      <button type="button" [class.active]="camada() === 'satelite'" (click)="camada.set('satelite')">Satélite</button>
+      <button type="button" [class.active]="camada() === 'ruas'" (click)="camada.set('ruas')">Mapa de ruas</button>
+    </div>
+    <div class="spacer"></div>
+    <button type="button" class="btn btn-sm" (click)="capturarGps()" title="Usa o GPS do dispositivo">Capturar GPS atual</button>
+    <button
+      type="button"
+      class="btn btn-sm btn-click-region"
+      [class.btn-green]="modoClique()"
+      (click)="modoClique.set(!modoClique())"
+      [attr.aria-pressed]="modoClique()"
+    >
+      {{ modoClique() ? '● Clique no mapa muda região do talhão' : '○ Clique no mapa desativado' }}
+    </button>
+  </div>
+
+  <!-- Cartões das 4 áreas experimentais (UnirvAreasCards) -->
+  <div class="areas-panel">
+    <div class="areas-head">
+      <span class="pill pill-green areas-pill">Áreas experimentais UniRV (Rio Verde - GO)</span>
+      <span class="muted">Clique em uma estação para navegar até ela ou alocar as {{ qtdAmostras() }} amostras do {{ talhao()?.nome }}.</span>
+    </div>
+    <div class="areas-grid">
+      @for (a of areas(); track a.id) {
+        <div class="unirv-area-card" [class.atual]="a.id === areaAtual()?.id">
+          @if (a.id === areaAtual()?.id) {
+            <span class="pill pill-accent here">{{ talhao()?.nome }} aqui</span>
+          }
+          <div class="area-name serif" [title]="a.nome">{{ a.nomeCurto }}</div>
+          <div class="area-dms mono">{{ a.dmsLat }} | {{ a.dmsLng }}</div>
+          <div class="area-dec mono">({{ a.latitude | num: 6 }}°, {{ a.longitude | num: 6 }}°)</div>
+          @let qtd = talhoesPorArea().get(a.id) ?? 0;
+          <div class="area-count"><b>{{ qtd }}</b> {{ qtd === 1 ? 'talhão' : 'talhões' }} deste cenário</div>
+          <div class="area-actions">
+            <button type="button" class="btn btn-sm" (click)="verArea(a)">Ver no mapa</button>
+            <button type="button" class="btn btn-sm btn-accent" [disabled]="movendo()" (click)="alocarNaArea(a)">Mover {{ talhao()?.nome }} para cá</button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Modo de clique -->
+  <div class="click-panel" [class.off]="!modoClique()">
+    <div class="row">
+      <span class="label-caps">Ao clicar no mapa:</span>
+      <div class="segmented">
+        <button type="button" class="green" [class.active]="alvoClique() === 'talhao'" (click)="alvoClique.set('talhao')">
+          Trazer todos os pontos do talhão ({{ qtdAmostras() }} amostras)
+        </button>
+        <button type="button" class="green" [class.active]="alvoClique() === 'amostra'" (click)="alvoClique.set('amostra')">
+          Posicionar apenas a amostra ativa (#{{ amostraFoco() + 1 }})
+        </button>
+      </div>
+    </div>
+    <p class="click-hint">
+      @if (!modoClique()) {
+        Modo de clique desativado: o mapa só navega. Ative o botão verde para realocar pelo clique.
+      } @else if (alvoClique() === 'talhao') {
+        Clique em qualquer ponto do mapa para trazer as {{ qtdAmostras() }} amostras do <b>{{ talhao()?.nome }}</b> para a região clicada, mantendo a dispersão entre elas.
+      } @else {
+        Clique no mapa para posicionar a <b>Amostra {{ amostraFoco() + 1 }}</b> do {{ talhao()?.nome }}.
+      }
+    </p>
+  </div>
+
+  <!-- Amostra em foco -->
+  <div class="focus-row">
+    <span class="label-caps">Amostra em foco:</span>
+    <div class="focus-chips">
+      @for (a of talhao()?.amostras ?? []; track a.indice) {
+        <button type="button" class="focus-chip" [class.active]="a.indice === amostraFoco()" (click)="focar(a.indice)">
+          <span class="mono">{{ a.indice + 1 }}</span> Amostra {{ a.indice + 1 }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Mapa Leaflet (LeafletCanvas) -->
+  <div class="map-frame">
+    <div #mapa id="leaflet-coleta-map" class="leaflet-host"></div>
+    @if (movendo()) {
+      <div class="map-busy">Gravando coordenadas no PostgreSQL…</div>
+    }
+  </div>
+
+  <!-- Grade de coordenadas (CoordsDrawer) -->
+  <div class="coords">
+    <button type="button" class="coords-toggle" (click)="coordsAbertas.set(!coordsAbertas())" [attr.aria-expanded]="coordsAbertas()">
+      <span>{{ coordsAbertas() ? '▾' : '▸' }}</span>
+      Coordenadas GPS das amostras do {{ talhao()?.nome }} (latitude e longitude decimais, WGS84)
+    </button>
+    @if (coordsAbertas()) {
+      <div class="table-wrap coords-grid">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Amostra</th>
+              <th>Latitude</th>
+              <th>Longitude</th>
+              <th>Coleta</th>
+              <th>Observação</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of talhao()?.amostras ?? []; track a.indice) {
+              <tr [class.foco]="a.indice === amostraFoco()">
+                <td><button type="button" class="link-btn" (click)="focar(a.indice)">A{{ a.indice + 1 }}</button></td>
+                <td>
+                  <input class="input input-sm input-mono coord-in" type="text" inputmode="decimal" [value]="a.latitude.toFixed(6)" (change)="salvarCoordenada(a, 'latitude', $event)" [attr.aria-label]="'Latitude da amostra ' + (a.indice + 1)" />
+                </td>
+                <td>
+                  <input class="input input-sm input-mono coord-in" type="text" inputmode="decimal" [value]="a.longitude.toFixed(6)" (change)="salvarCoordenada(a, 'longitude', $event)" [attr.aria-label]="'Longitude da amostra ' + (a.indice + 1)" />
+                </td>
+                <td class="num faint">{{ a.dataHoraColeta }}</td>
+                <td class="obs ellipsis" [title]="a.observacao ?? ''">{{ a.observacao }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>
