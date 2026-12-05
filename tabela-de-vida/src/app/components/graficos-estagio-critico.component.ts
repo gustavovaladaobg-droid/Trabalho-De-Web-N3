@@ -235,6 +235,13 @@ export class GraficosEstagioCriticoComponent {
     return Math.abs(valor);
   }
 
+  /** "Ovo (Ov)" já traz o código; "Ninfa 5" vira "Ninfa 5 (N5)". */
+  protected rotulo(label: string | undefined, codigo: string | undefined): string {
+    const nome = label ?? '';
+    if (!codigo || nome.includes(`(${codigo})`)) return nome || codigo || '';
+    return nome ? `${nome} (${codigo})` : codigo;
+  }
+
   protected rotuloEixo(valor: number, casas = 2): string {
     return valor.toFixed(casas);
   }

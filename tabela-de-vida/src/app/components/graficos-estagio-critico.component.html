@@ -22,9 +22,9 @@
     @if (criticalStage(); as c) {
       <div class="critical-banner">
         <div class="banner-eyebrow">Metodologia Varley &amp; Gradwell / Podoler &amp; Rogers / Pereira et al. (2018)</div>
-        <h3>Estágio Crítico Identificado: {{ c.label }} ({{ c.codigo }})</h3>
+        <h3>Estágio Crítico Identificado: {{ rotulo(c.label, c.codigo) }}</h3>
         <p>
-          A fase <b>{{ c.label }} ({{ c.codigo }})</b>
+          A fase <b>{{ rotulo(c.label, c.codigo) }}</b>
           @if (c.significativo) {
             apresentou regressão linear estatisticamente significativa com o K total com a <b>maior inclinação da reta (b = {{ c.b | num: 3 }})</b>,
             atuando como o <b>fator-chave regulador</b> da dinâmica populacional. O manejo nesta fase tende a ter o maior impacto sobre a mortalidade total.
@@ -219,7 +219,7 @@
       @for (sp of scatterPlots(); track sp.codigo) {
         <div class="scatter-card" [class.critico]="sp.critico">
           <div class="scatter-head">
-            <span class="stage-cell"><span class="swatch round" [style.background]="sp.cor"></span><b>{{ sp.label }}</b> <span class="mono muted">({{ sp.codigo }})</span></span>
+            <span class="stage-cell"><span class="swatch round" [style.background]="sp.cor"></span><b>{{ rotulo(sp.label, sp.codigo) }}</b></span>
             @if (sp.critico) {
               <span class="badge-critico">ESTÁGIO CRÍTICO</span>
             } @else {

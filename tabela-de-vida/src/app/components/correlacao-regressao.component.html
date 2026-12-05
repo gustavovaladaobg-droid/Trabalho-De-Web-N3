@@ -138,7 +138,7 @@
         <div class="anova-grid">
           <!-- Estatísticas da regressão -->
           <div class="panel">
-            <h4>Estatística de regressão · {{ reg.label }} ({{ reg.codigo }})</h4>
+            <h4>Estatística de regressão · {{ rotulo(reg.label, reg.codigo) }}</h4>
             <table class="stats-table">
               <tbody>
                 <tr><td>R múltiplo</td><td class="num">{{ abs(reg.r) | num }}</td></tr>
