@@ -9,6 +9,9 @@ import { ColetaDadosComponent } from './components/coleta-dados.component';
 import { ImportarModalComponent } from './components/importar-modal.component';
 import { TabelaVidaComponent } from './components/tabela-vida.component';
 import { TabelaMediaComponent } from './components/tabela-media.component';
+import { MatrizKComponent } from './components/matriz-k.component';
+import { CorrelacaoRegressaoComponent } from './components/correlacao-regressao.component';
+import { GraficosEstagioCriticoComponent } from './components/graficos-estagio-critico.component';
 
 interface EtapaNavegacao {
   id: AbaId;
@@ -17,7 +20,7 @@ interface EtapaNavegacao {
   cabecalho: string;
 }
 
-/** Shell da SPA: barra lateral, cabeçalho, faixa de notificações e abas 0 a 3. */
+/** Shell da SPA: barra lateral, cabeçalho, faixa de notificações e abas 0 a 6. */
 @Component({
   selector: 'app-root',
   imports: [
@@ -27,6 +30,9 @@ interface EtapaNavegacao {
     ImportarModalComponent,
     TabelaVidaComponent,
     TabelaMediaComponent,
+    MatrizKComponent,
+    CorrelacaoRegressaoComponent,
+    GraficosEstagioCriticoComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -47,6 +53,9 @@ export class App {
     { id: 1, titulo: 'Coleta & Amostras', subtitulo: 'Entrada de dados brutos', cabecalho: '1. Coleta de Amostras (Entrada de Dados)' },
     { id: 2, titulo: 'Tabela de Vida', subtitulo: 'Por talhão (lx, dx, 100qx, k)', cabecalho: '2. Tabela de Vida Ecológica por Talhão' },
     { id: 3, titulo: 'Tabela Média & MI', subtitulo: 'Média ± EP & Indispensável', cabecalho: '3. Tabela de Vida Média & Mortalidade Indispensável' },
+    { id: 4, titulo: 'Matriz de k & K total', subtitulo: 'Média, DP e erro padrão', cabecalho: '4. Matriz de Valores de k e K total' },
+    { id: 5, titulo: 'Correlação & Regressão', subtitulo: 'Pearson & ANOVA', cabecalho: '5. Correlação de Pearson & ANOVA de Regressão' },
+    { id: 6, titulo: 'Gráficos & Estágio Crítico', subtitulo: 'Inclinações bi e dispersão', cabecalho: '6. Determinação do Estágio Crítico & Gráficos' },
   ];
 
   protected readonly cenario = this.lifeTable.cenarioAtivo;

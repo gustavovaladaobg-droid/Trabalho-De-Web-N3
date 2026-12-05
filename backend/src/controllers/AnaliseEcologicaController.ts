@@ -1,12 +1,18 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { CenarioService } from '../services/CenarioService';
-import { LifeTableMathEngine, PlotInput, StageInput } from '../services/LifeTableMathEngine';
+import { LifeTableMathEngine, PlotInput, PlotLifeTable, StageInput } from '../services/LifeTableMathEngine';
 import { ApiException } from '../models/DomainModels';
 import { CalcularAnaliseDto } from '../dto/CalcularAnaliseDto';
 
 /**
  * POST /api/analise/calcular: executa o LifeTableMathEngine sobre um payload de fases e talhões
  * (ou sobre um cenário persistido, informando cenarioId).
+ *
+ * Consultas por cenário salvo no PostgreSQL (Abas 4, 5 e 6):
+ *   GET /api/analise/cenarios/:id/matriz-k        RF012: kx e Ktotal por talhão, Σ, média, DP, EP e %K
+ *   GET /api/analise/cenarios/:id/correlacao      RF013: matriz de Pearson (r, t, gl, p) e kx × Ktotal
+ *   GET /api/analise/cenarios/:id/regressoes      RF014: ANOVA da regressão de cada kx sobre Ktotal
+ *   GET /api/analise/cenarios/:id/estagio-critico RF015/RF016: inclinações bi, Σbi, flutuação e dispersão
  */
 @Controller('analise')
 export class AnaliseEcologicaController {
@@ -59,5 +65,58 @@ export class AnaliseEcologicaController {
     const analise = this.mathEngine.computeCompleteAnalysis(plots, stages, { usarPlanilha100rx });
     const tempoMs = Number(process.hrtime.bigint() - inicio) / 1e6;
     return { origem, usarPlanilha100rx, calculadoEm: new Date().toISOString(), tempoMs: Math.round(tempoMs * 100) / 100, ...analise };
+  }
+
+  /** RF012: matriz transposta de kx e Ktotal com as linhas Σ, média, DP, EP e % de Ktotal. */
+  @Get('cenarios/:id/matriz-k')
+  async matrizK(@Param('id') id: string) {
+    const { stages, tabelas } = await this.tabelasDoCenario(id);
+    return { cenarioId: id, ...this.mathEngine.computeKSummaryStats(tabelas, stages) };
+  }
+
+  /** RF013: matriz de correlação de Pearson entre os estágios e Ktotal com teste t (gl = n - 2). */
+  @Get('cenarios/:id/correlacao')
+  async correlacao(@Param('id') id: string) {
+    const { stages, tabelas } = await this.tabelasDoCenario(id);
+    return { cenarioId: id, ...this.mathEngine.computeCorrelationMatrix(tabelas, stages) };
+  }
+
+  /** RF014: regressão linear simples kx = a + b·Ktotal com ANOVA completa. ?estagio=N3 filtra um estágio. */
+  @Get('cenarios/:id/regressoes')
+  async regressoes(@Param('id') id: string, @Query('estagio') estagio?: string) {
+    const { stages, tabelas } = await this.tabelasDoCenario(id);
+    const todas = this.mathEngine.computeStageRegressions(tabelas, stages);
+    if (!estagio) return { cenarioId: id, regressoes: todas };
+    const filtrada = todas.find((r) => r.codigo?.toLowerCase() === estagio.trim().toLowerCase());
+    if (!filtrada) {
+      throw ApiException.notFound(`Estágio imaturo "${estagio}" não existe no cenário ${id}.`, {
+        estagiosDisponiveis: todas.map((r) => r.codigo),
+      });
+    }
+    return { cenarioId: id, regressoes: [filtrada] };
+  }
+
+  /** RF015 e RF016: estágio crítico (Podoler & Rogers), Σbi, flutuação espacial e pontos de dispersão. */
+  @Get('cenarios/:id/estagio-critico')
+  async estagioCritico(@Param('id') id: string) {
+    const { stages, tabelas } = await this.tabelasDoCenario(id);
+    const resumo = this.mathEngine.computeKSummaryStats(tabelas, stages);
+    return {
+      cenarioId: id,
+      ...this.mathEngine.computeCriticalStageAnalysis(tabelas, stages),
+      flutuacao: this.mathEngine.computeFluctuationSeries(tabelas, stages),
+      dispersao: resumo.estagios.map((e) => ({
+        codigo: e.codigo,
+        label: e.label,
+        pontos: resumo.talhoes.map((t, i) => ({ talhao: t.numero, kTotal: resumo.kTotal.valores[i], kx: e.valores[i] })),
+      })),
+    };
+  }
+
+  private async tabelasDoCenario(id: string): Promise<{ stages: StageInput[]; tabelas: PlotLifeTable[] }> {
+    const cenario = await this.cenarioService.buscarCenario(id);
+    const stages = this.cenarioService.paraStages(cenario);
+    const tabelas = this.mathEngine.computeAllPlotTables(this.cenarioService.paraPlots(cenario), stages);
+    return { stages, tabelas };
   }
 }

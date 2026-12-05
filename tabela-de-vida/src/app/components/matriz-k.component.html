@@ -1,0 +1,157 @@
+<section class="card card-pad stack">
+  <div class="head">
+    <div>
+      <h2 class="section-title">4. Valores de k por Fase e K total (Matriz de Mortalidades Parciais)</h2>
+      <p class="section-subtitle">
+        Mortalidade parcial de cada estágio (k<sub>x</sub> = log<sub>10</sub>L<sub>x</sub> − log<sub>10</sub>L<sub>x+1</sub>) e mortalidade
+        acumulada K<sub>total</sub> = Σk<sub>x</sub> para cada um dos {{ resumo().n }} talhões. Em cada linha, a célula dourada marca o estágio de
+        maior mortalidade parcial. O rodapé resume a variabilidade espacial de cada estágio entre os talhões.
+      </p>
+    </div>
+    <app-conferencia-backend rotulo="K̄ total" [valor]="resumo().kTotal.media" />
+  </div>
+
+  @if (excluidos().length > 0) {
+    <div class="flash info">
+      <span class="flash-text">
+        Talhões sem contagens ficaram fora da matriz: {{ excluidos().join(', ') }} ({{ resumo().n }} de {{ totalTalhoes() }} talhões usados).
+      </span>
+    </div>
+  }
+
+  @if (resumo().n === 0) {
+    <div class="empty-state panel">
+      <h3>Sem talhões com contagens</h3>
+      <p>A matriz de k aparece quando ao menos um talhão tem indivíduos lançados na aba 1.</p>
+    </div>
+  } @else {
+    <!-- KMatrixTable -->
+    <div class="table-wrap">
+      <table class="data-table k-matrix">
+        <thead>
+          <tr>
+            <th>Talhão</th>
+            @for (e of resumo().estagios; track e.codigo) {
+              <th [title]="e.label">k {{ e.codigo }}</th>
+            }
+            <th class="k-total-col">K total</th>
+            <th>Mortalidade total (%)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of resumo().talhoes; track t.numero; let i = $index) {
+            <tr>
+              <td class="talhao-cell">{{ t.nome }}</td>
+              @for (e of resumo().estagios; track e.codigo) {
+                <td class="num" [class.maior]="maiorDoTalhao(t.estagioMaiorK, e.codigo, t.k[e.codigo])">{{ t.k[e.codigo] | num }}</td>
+              }
+              <td class="num k-total-col strong">{{ t.kTotal | num }}</td>
+              <td class="num faint">{{ mortalidades()[i] | pct }}</td>
+            </tr>
+          }
+        </tbody>
+        <!-- StatsFooterRows -->
+        <tfoot>
+          <tr class="summary-row">
+            <td>Soma (Σ)</td>
+            @for (e of resumo().estagios; track e.codigo) {
+              <td class="num">{{ e.soma | num }}</td>
+            }
+            <td class="num k-total-col">{{ resumo().kTotal.soma | num }}</td>
+            <td></td>
+          </tr>
+          <tr class="summary-row">
+            <td>Média (k̄<sub>x</sub>)</td>
+            @for (e of resumo().estagios; track e.codigo) {
+              <td class="num">{{ e.media | num }}</td>
+            }
+            <td class="num k-total-col">{{ resumo().kTotal.media | num }}</td>
+            <td></td>
+          </tr>
+          <tr class="summary-row">
+            <td>Desvio padrão (s)</td>
+            @for (e of resumo().estagios; track e.codigo) {
+              <td class="num">{{ e.dp | num }}</td>
+            }
+            <td class="num k-total-col">{{ resumo().kTotal.dp | num }}</td>
+            <td></td>
+          </tr>
+          <tr class="summary-row">
+            <td>Erro padrão (EP = s/√n)</td>
+            @for (e of resumo().estagios; track e.codigo) {
+              <td class="num">{{ e.ep | num }}</td>
+            }
+            <td class="num k-total-col">{{ resumo().kTotal.ep | num }}</td>
+            <td></td>
+          </tr>
+          <tr class="summary-row pct-row">
+            <td>% de K total</td>
+            @for (e of resumo().estagios; track e.codigo) {
+              <td class="num">{{ e.pctK | pct }}</td>
+            }
+            <td class="num k-total-col">{{ resumo().kTotal.pctK | pct }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- Composição percentual de K total -->
+    <div class="panel composicao">
+      <div class="composicao-head">
+        <span class="label-caps">Participação de cada estágio em K̄ total (k̄<sub>x</sub> / K̄ × 100)</span>
+        <span class="muted mono">K̄ = {{ resumo().kTotal.media | num }} ± {{ resumo().kTotal.ep | num }}</span>
+      </div>
+      <div class="stack-bar" role="img" aria-label="Participação percentual de cada estágio em K total">
+        @for (c of composicao(); track c.codigo) {
+          @if (c.pct > 0) {
+            <span class="stack-seg" [style.flex-grow]="c.pct" [style.background]="c.cor" [title]="c.label + ': ' + (c.valor | pct)">
+              @if (c.pct >= 7) {
+                {{ c.codigo }}
+              }
+            </span>
+          }
+        }
+      </div>
+      <div class="legenda">
+        @for (c of composicao(); track c.codigo) {
+          <span class="legenda-item"><span class="dot" [style.background]="c.cor"></span>{{ c.label }} · <b class="mono">{{ c.valor | pct }}</b></span>
+        }
+      </div>
+    </div>
+
+    <!-- Cartões de síntese -->
+    <div class="summary-grid">
+      <div class="summary-card green">
+        <span class="label-caps">Talhão de menor K total</span>
+        <div class="value">Talhão {{ resumo().talhaoMenorK?.numero }}</div>
+        <div class="hint">K = {{ resumo().talhaoMenorK?.kTotal | num }}</div>
+      </div>
+      <div class="summary-card red">
+        <span class="label-caps">Talhão de maior K total</span>
+        <div class="value">Talhão {{ resumo().talhaoMaiorK?.numero }}</div>
+        <div class="hint">K = {{ resumo().talhaoMaiorK?.kTotal | num }}</div>
+      </div>
+      <div class="summary-card amber">
+        <span class="label-caps">K̄ total ± EP</span>
+        <div class="value">{{ resumo().kTotal.media | num }}</div>
+        <div class="hint">± {{ resumo().kTotal.ep | num }} · s = {{ resumo().kTotal.dp | num }} · CV = {{ coeficienteVariacaoK() | pct: 1 }}</div>
+      </div>
+      <div class="summary-card">
+        <span class="label-caps">Maior k̄<sub>x</sub> médio</span>
+        <div class="value small">{{ estagioMaiorMedia()?.label ?? '–' }}</div>
+        <div class="hint">k̄ = {{ estagioMaiorMedia()?.media | num }} ({{ estagioMaiorMedia()?.pctK | pct }} de K̄)</div>
+      </div>
+    </div>
+
+    <div class="nota panel">
+      <h4>Como ler a matriz</h4>
+      <p>
+        A propriedade aditiva da tabela de vida garante K<sub>total</sub> = Σk<sub>x</sub> = log<sub>10</sub>L<sub>0</sub> − log<sub>10</sub>L<sub>adulto</sub>
+        em cada talhão. A média k̄<sub>x</sub> indica quanto cada estágio contribui, em média, para a mortalidade da geração, mas o estágio crítico
+        (fator-chave) é aquele cujo k<sub>x</sub> <em>varia junto</em> com K<sub>total</sub> entre os talhões, avaliado nas abas 5 (correlação e ANOVA)
+        e 6 (inclinações b<sub>i</sub> e gráficos). Esta matriz é a entrada dessas análises.
+      </p>
+    </div>
+  }
+</section>

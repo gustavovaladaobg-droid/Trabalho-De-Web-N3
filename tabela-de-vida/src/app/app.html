@@ -44,7 +44,7 @@
             <span class="nav-title">{{ etapa.titulo }}</span>
             <span class="nav-sub">{{ etapa.subtitulo }}</span>
           </span>
-          @if (etapa.id === 3 && estagioCritico(); as critico) {
+          @if (etapa.id === 6 && estagioCritico(); as critico) {
             <span class="nav-badge" title="Estágio crítico (Podoler & Rogers)">{{ critico.codigo }}</span>
           }
         </button>
@@ -125,6 +125,15 @@
           }
           @case (3) {
             <app-tabela-media />
+          }
+          @case (4) {
+            <app-matriz-k />
+          }
+          @case (5) {
+            <app-correlacao-regressao />
+          }
+          @case (6) {
+            <app-graficos-estagio-critico />
           }
         }
       }

@@ -1,6 +1,6 @@
 # Sistema Web de Tabela de Vida Ecológica e Análise de Fator-Chave (UniRV)
 
-Entrega dos requisitos **RF001 a RF011**.
+Entrega dos requisitos **RF001 a RF016** (entrega inicial RF001–RF011 + abas 4, 5 e 6: RF012–RF016).
 
 - **Frontend:** Angular 21 (componentes standalone, Signals `signal()`/`computed()`, `HttpClient`, Leaflet 1.9)
 - **Backend:** NestJS 11 + TypeScript (controllers, services, repositories e módulos com injeção de dependência)
@@ -44,8 +44,10 @@ sistema/
     ├── public/assets/             # fotos das culturas e pragas (caminhos gravados no banco)
     └── src/app/
         ├── life-table.service.ts, selecao-context.service.ts, life-table.math.ts, tsv-import.parser.ts
+        ├── graficos.util.ts       # escalas, marcas de eixo e paleta dos gráficos SVG
         └── components/            # tela-inicial-selecao, cenarios-analiticos, coleta-dados, mapa-coleta,
-                                   # importar-modal, tabela-vida, tabela-media
+                                   # importar-modal, tabela-vida, tabela-media, matriz-k,
+                                   # correlacao-regressao, graficos-estagio-critico
 ```
 
 ## Requisitos atendidos
@@ -63,6 +65,11 @@ sistema/
 | RF009 | Importar/colar do Excel (TAB, `;` ou espaços), modos substituir, acrescentar e 1 talhão | `PUT .../coleta` |
 | RF010 | Tabela de vida por talhão (natural e base 1.000 ovos), alternância de 100rx, memorial | `POST /api/analise/calcular` (conferência) |
 | RF011 | Tabela média ± EP, DP, MIx, %MIx e aumento populacional | idem |
+| RF012 | Aba 4: matriz kx × talhão com K total, destaque dourado do maior k, rodapé Σ / média / DP / EP / % de K, composição de K e cartões de menor/maior K | `GET /api/analise/cenarios/:id/matriz-k` |
+| RF013 | Aba 5 (A): matriz triangular inferior de Pearson colorida por r, tabela kx × K total com r, R², t, gl, p e selo **, *, ns | `GET /api/analise/cenarios/:id/correlacao` |
+| RF014 | Aba 5 (B): abas por estágio com estatísticas da regressão, ANOVA (gl, SQ, QM, F, p) e coeficientes a e b com erro padrão, t, p e IC 95% | `GET /api/analise/cenarios/:id/regressoes?estagio=Ov` |
+| RF015 | Aba 6 (A): banner do estágio crítico (b, p, R², r, F, IC 95%), barras das inclinações bi (Σbi = 1), gráfico SVG de flutuação kx e K total por talhão e retas de todas as fases | `GET /api/analise/cenarios/:id/estagio-critico` |
+| RF016 | Aba 6 (B): um gráfico SVG de dispersão (K total, kx) com reta ajustada por estágio, selo ESTÁGIO CRÍTICO e tabela comparativa (bi, ai, IC, r, R², F, p) | idem |
 
 Também existem `GET /api/health`, `POST /api/database/seed`, `GET /api/catalogo/culturas/:id`, `GET /api/catalogo/pragas/:id`, `GET /api/catalogo/usuarios` e `GET /api/cenarios/:id` (com a análise completa).
 
@@ -73,8 +80,10 @@ Também existem `GET /api/health`, `POST /api/database/seed`, `GET /api/catalogo
 - **100rx modo planilha:** usa o L0 do Talhão 1 como referência fixa, como a planilha faz.
 - **Estágio crítico (Podoler & Rogers):** maior inclinação b de kx sobre Ktotal entre os estágios com correlação significativa (p < 0,05). Resultado: Cenário 1 = Ovo, Cenários 2 e 3 = Ninfa 1, iguais às telas do enunciado.
 - **Fases sugeridas por praga:** derivadas da ordem taxonômica (Hemiptera: ninfas; Lepidoptera/Coleoptera: larvas e pupa), sem alterar o `script.sql`.
-- O frontend recalcula tudo com Signals e confere o resultado com o `LifeTableMathEngine` do backend (selo "Conferido" nas abas 2 e 3).
+- **Regressões (abas 5 e 6):** Y = k da fase, X = K total, como a ferramenta "Regressão" do Excel na planilha. Cenário 1, Ovo: b = 0,4391, R² = 0,4906, F = 7,71, p = 0,0241, IC 95% de b = [0,0743; 0,8038]. Σbi = 1,0000.
+- **Correlação (aba 5):** valores iguais à aba `correlacao` da planilha (ex.: r Ovo × K = 0,7005, r N2 × K = 0,9366); p-valor bilateral exato pela beta incompleta regularizada.
+- O frontend recalcula tudo com Signals e confere o resultado com o `LifeTableMathEngine` do backend (selo "Conferido" nas abas 2 a 6, comparando K, médias e EP de k, r e p da correlação, b e F das regressões).
 
 ## Fora desta entrega
 
-Abas 4 a 7 (RF012 a RF018). O `LifeTableMathEngine` já calcula matriz de k com EP, Pearson (r, t, p), regressões com ANOVA e o estágio crítico, disponíveis em `POST /api/analise/calcular`.
+Aba 7 (RF017 e RF018: ranking de criticidade e reordenação multi-critério).

@@ -1,0 +1,292 @@
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  > div {
+    flex: 1;
+    min-width: 320px;
+  }
+}
+
+.part-a {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.block-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  h3 {
+    font-size: 17px;
+  }
+
+  .muted {
+    font-size: 12px;
+  }
+}
+
+.corr-table {
+  thead th {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  td.row-head {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+
+  td.corr-cell {
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-left: 1px solid rgba(255, 255, 255, 0.55);
+
+    sup {
+      margin-left: 1px;
+      font-size: 9px;
+    }
+  }
+
+  td.vazio {
+    background: transparent;
+  }
+
+  tr.k-row td {
+    border-top: 2px solid var(--line-2);
+  }
+
+  tbody tr:hover td.corr-cell {
+    filter: brightness(0.96);
+  }
+}
+
+.escala {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+}
+
+.escala-bar {
+  width: 140px;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(180, 67, 47, 0.63), rgba(180, 67, 47, 0.08) 48%, rgba(62, 115, 80, 0.08) 52%, rgba(62, 115, 80, 0.63));
+}
+
+td.neg {
+  color: var(--red-ink);
+}
+
+tr.critico td {
+  background: #fcefea;
+}
+
+.sig-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+
+  &.s1 {
+    background: var(--green);
+    color: #f2faf0;
+  }
+
+  &.s5 {
+    background: var(--green-soft);
+    color: var(--green-ink);
+    border: 1px solid #cde0ca;
+  }
+
+  &.ns {
+    background: var(--surface-3);
+    color: var(--ink-3);
+  }
+}
+
+.part-b {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 22px;
+  border-top: 1px dashed var(--line-2);
+}
+
+.part-b-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  .section-title.small {
+    font-size: 20px;
+  }
+}
+
+.stage-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+
+  .label-caps {
+    margin-right: 4px;
+  }
+
+  .plot-tab {
+    height: 30px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+}
+
+.dot-critico {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.anova-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(420px, 1.4fr);
+  gap: 16px;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel h4 {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  td {
+    padding: 7px 4px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink-2);
+  }
+
+  td.num {
+    text-align: right;
+    font-family: var(--font-mono);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  tr.hl td.num {
+    color: var(--red-ink);
+  }
+}
+
+.equacao {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.anova-table {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  thead th {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 11.5px;
+  }
+
+  td.sig {
+    color: var(--green-ink);
+  }
+
+  tr.total td {
+    font-weight: 700;
+    border-top: 1px solid var(--line-2);
+  }
+}
+
+.anova-nota {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+
+  .ok {
+    color: var(--green-ink);
+  }
+
+  .ns {
+    color: var(--ink-3);
+  }
+}
+
+.coef-table {
+  thead th {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 11.5px;
+  }
+
+  tr.slope td {
+    background: #fbf1df;
+  }
+
+  tr.slope td:first-child {
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+}
+
+.critico-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid #f0cabe;
+  background: #fcefea;
+  font-size: 13px;
+  color: var(--ink-2);
+
+  b {
+    color: var(--red-ink);
+  }
+}

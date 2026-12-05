@@ -36,6 +36,9 @@ export class CenariosAnaliticosComponent {
     { id: 1, rotulo: '1. Coleta & Amostras' },
     { id: 2, rotulo: '2. Tabela de Vida' },
     { id: 3, rotulo: '3. Tabela Média & MI' },
+    { id: 4, rotulo: '4. Matriz de k' },
+    { id: 5, rotulo: '5. Correlação & ANOVA' },
+    { id: 6, rotulo: '6. Gráficos & Estágio Crítico' },
   ];
 
   protected readonly cenarios = this.lifeTable.cenarios;

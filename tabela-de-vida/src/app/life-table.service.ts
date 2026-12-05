@@ -16,8 +16,13 @@ import {
 } from './life-table.models';
 import {
   computeAllPlotTables,
+  computeCorrelationMatrix,
   computeCriticalStageAnalysis,
+  computeFluctuationSeries,
+  computeKSummaryStats,
   computeMeanLifeTable,
+  computeStageRegressions,
+  criticalStageFromRegressions,
   StageInput,
 } from './life-table.math';
 import { NotificacaoService } from './notificacao.service';
@@ -90,7 +95,16 @@ export class LifeTableService {
   );
   readonly tabelaTalhaoSelecionado = computed<PlotLifeTable | null>(() => this.plotLifeTables()[this.indiceTalhao()] ?? null);
   readonly meanLifeTable = computed(() => computeMeanLifeTable(this.plotLifeTables(), this.stages()));
-  readonly criticalStageAnalysis = computed(() => computeCriticalStageAnalysis(this.plotLifeTables(), this.stages()));
+  /** RF012: matriz de kx e Ktotal por talhão com Σ, média, DP, EP e % de Ktotal. */
+  readonly kSummaryStats = computed(() => computeKSummaryStats(this.plotLifeTables(), this.stages()));
+  /** RF013: matriz de Pearson (r) com teste t entre os estágios e Ktotal. */
+  readonly correlationMatrix = computed(() => computeCorrelationMatrix(this.kSummaryStats()));
+  /** RF014: regressão kx = a + b·Ktotal com ANOVA para cada estágio imaturo. */
+  readonly anovaResults = computed(() => computeStageRegressions(this.kSummaryStats()));
+  /** RF015/RF016: estágio crítico de Podoler & Rogers (maior b com correlação significativa). */
+  readonly criticalStageAnalysis = computed(() => criticalStageFromRegressions(this.anovaResults()));
+  /** RF015: séries de flutuação espacial de kx e Ktotal (Varley & Gradwell, 1960). */
+  readonly fluctuationSeries = computed(() => computeFluctuationSeries(this.kSummaryStats()));
 
   /** Resumo (estágio crítico, mortalidade e K) de todos os cenários, para a Central de Cenários. */
   readonly resumosLocais = computed(() => {
@@ -135,9 +149,27 @@ export class LifeTableService {
       local.length === remoto.length &&
       local.every((t, i) => proximo(t.kTotal, remoto[i].kTotal) && proximo(t.mortalidadeTotal, remoto[i].mortalidadeTotal)) &&
       proximo(this.meanLifeTable().kTotalMedio, backend.resultado.tabelaMedia.kTotalMedio) &&
-      this.criticalStageAnalysis().critico?.codigo === backend.resultado.estagioCritico.critico?.codigo;
+      this.criticalStageAnalysis().critico?.codigo === backend.resultado.estagioCritico.critico?.codigo &&
+      this.confereAnalisesK(backend.resultado);
     return { estado: confere ? 'confere' : 'diverge', tempoMs: backend.resultado.tempoMs, resultado: backend.resultado };
   });
+
+  /** Confere matriz de k (RF012), correlação (RF013) e regressões (RF014) com o backend. */
+  private confereAnalisesK(remoto: AnaliseBackendResumo): boolean {
+    const proximo = (a: number | null | undefined, b: number | null | undefined) =>
+      a === b || (a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) < 1e-9);
+    const k = this.kSummaryStats();
+    const corr = this.correlationMatrix();
+    const regs = this.anovaResults();
+    if (!remoto.kSummary || !remoto.correlacao || !remoto.regressoes) return false;
+    return (
+      k.estagios.length === remoto.kSummary.estagios.length &&
+      k.estagios.every((e, i) => proximo(e.media, remoto.kSummary.estagios[i].media) && proximo(e.ep, remoto.kSummary.estagios[i].ep)) &&
+      corr.comK.every((c, i) => proximo(c.r, remoto.correlacao.comK?.[i]?.r) && proximo(c.p, remoto.correlacao.comK?.[i]?.p)) &&
+      regs.length === remoto.regressoes.length &&
+      regs.every((r, i) => proximo(r.b, remoto.regressoes[i].b) && proximo(r.anova.regressao.f, remoto.regressoes[i].anova.regressao.f))
+    );
+  }
 
   constructor() {
     // Recalcula no backend (POST /api/analise/calcular) com debounce sempre que a coleta muda.

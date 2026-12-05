@@ -1,0 +1,261 @@
+<section class="card card-pad stack">
+  <div class="head">
+    <div>
+      <h2 class="section-title">5. Matriz de Correlação de Pearson (r) e k total</h2>
+      <p class="section-subtitle">
+        Correlação linear entre as mortalidades parciais k<sub>x</sub> de cada estágio e entre cada k<sub>x</sub> e K<sub>total</sub>, calculada sobre os
+        {{ correlacao().n }} talhões. Significância pelo teste t de Student: t = r·√[(n − 2)/(1 − r²)], gl = n − 2, valor-p bilateral exato.
+      </p>
+    </div>
+    <app-conferencia-backend rotulo="r (k Ovo × K)" [valor]="correlacao().comK[0]?.r" />
+  </div>
+
+  @if (correlacao().n < 3) {
+    <div class="empty-state panel">
+      <h3>Talhões insuficientes para a correlação</h3>
+      <p>São necessários pelo menos 3 talhões com contagens (gl = n − 2 ≥ 1). Atualmente: {{ correlacao().n }}.</p>
+    </div>
+  } @else {
+    <!-- PARTE A · RF013 -->
+    <div class="part-a">
+      <!-- CorrelationMatrix -->
+      <div class="block">
+        <div class="block-title">
+          <h3>Matriz triangular inferior de r</h3>
+          <span class="muted">n = {{ correlacao().n }} talhões · gl = {{ correlacao().n - 2 }}</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table corr-table">
+            <thead>
+              <tr>
+                <th></th>
+                @for (v of correlacao().variaveis; track v.codigo) {
+                  <th [class.k-col]="v.codigo === 'K'">{{ v.codigo === 'K' ? 'K total' : v.codigo }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (linha of linhasMatriz(); track linha.codigo; let i = $index) {
+                <tr [class.k-row]="linha.codigo === 'K'">
+                  <td class="row-head">{{ linha.codigo === 'K' ? 'K total' : linha.codigo }}</td>
+                  @for (cel of linha.celulas; track $index; let j = $index) {
+                    <td
+                      class="num corr-cell"
+                      [style.background]="corCelula(cel, i === j)"
+                      [style.color]="corTexto(cel, i === j)"
+                      [title]="i === j ? '' : 'r = ' + (cel.r | num) + ' · t = ' + (cel.t | num) + ' · p = ' + (cel.p | num)"
+                    >
+                      {{ cel.r | num }}@if (i !== j && cel.significancia !== 'ns') {<sup>{{ cel.significancia }}</sup>}
+                    </td>
+                  }
+                  @for (vazio of correlacao().variaveis.slice(i + 1); track vazio.codigo) {
+                    <td class="vazio"></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="escala">
+          <span>r = −1</span>
+          <span class="escala-bar"></span>
+          <span>r = +1</span>
+          <span class="muted">· ** p &lt; 0,01 · * p &lt; 0,05</span>
+        </div>
+      </div>
+
+      <!-- TTestSummaryTable -->
+      <div class="block">
+        <div class="block-title">
+          <h3>k<sub>x</sub> × K<sub>total</sub>: teste t de Student</h3>
+          <span class="muted">{{ significativos() }} de {{ correlacao().comK.length }} estágios significativos</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Estágio</th>
+                <th>r</th>
+                <th>R²</th>
+                <th>t<sub>calc</sub></th>
+                <th>gl</th>
+                <th>Valor-p</th>
+                <th>Diagnóstico</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of correlacao().comK; track c.codigo) {
+                <tr [class.critico]="critico()?.codigo === c.codigo">
+                  <td>
+                    <span class="stage-cell"><span class="code-badge">{{ c.codigo }}</span>{{ c.label }}</span>
+                  </td>
+                  <td class="num strong" [class.neg]="c.r < 0">{{ c.r | num }}</td>
+                  <td class="num">{{ c.r2 | num }}</td>
+                  <td class="num">{{ c.t | num }}</td>
+                  <td class="num faint">{{ c.gl }}</td>
+                  <td class="num strong">{{ c.p | num }}</td>
+                  <td>
+                    <span
+                      class="sig-badge"
+                      [class.s1]="c.significancia === '**'"
+                      [class.s5]="c.significancia === '*'"
+                      [class.ns]="c.significancia === 'ns'"
+                      >{{ rotuloSignificancia(c.significancia) }}</span
+                    >
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PARTE B · RF014 -->
+    <div class="part-b">
+      <div class="part-b-head">
+        <div>
+          <h2 class="section-title small">Resumo das Regressões Lineares (formato Excel ANOVA)</h2>
+          <p class="section-subtitle">
+            Equação k̂<sub>x</sub> = a + b·K<sub>total</sub> (Y = k da fase, X = K total), como na ferramenta "Regressão" da planilha.
+          </p>
+        </div>
+        <!-- StageAnovaTabs -->
+        <div class="stage-tabs">
+          <span class="label-caps">Fase detalhada:</span>
+          @for (r of regressoes(); track r.codigo; let i = $index) {
+            <button type="button" class="plot-tab" [class.active]="i === indiceEstagio()" (click)="selecionarEstagio(i)">
+              {{ r.codigo }}
+              @if (critico()?.codigo === r.codigo) {
+                <span class="dot-critico" title="Estágio crítico"></span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (regressao(); as reg) {
+        <div class="anova-grid">
+          <!-- Estatísticas da regressão -->
+          <div class="panel">
+            <h4>Estatística de regressão · {{ reg.label }} ({{ reg.codigo }})</h4>
+            <table class="stats-table">
+              <tbody>
+                <tr><td>R múltiplo</td><td class="num">{{ abs(reg.r) | num }}</td></tr>
+                <tr class="hl"><td>R-quadrado (R²)</td><td class="num">{{ reg.r2 | num }}</td></tr>
+                <tr><td>R-quadrado ajustado</td><td class="num">{{ reg.r2Ajustado | num }}</td></tr>
+                <tr><td>Erro padrão da estimativa</td><td class="num">{{ reg.erroPadraoEstimativa | num }}</td></tr>
+                <tr><td>Observações (n)</td><td class="num">{{ reg.n }}</td></tr>
+              </tbody>
+            </table>
+            <div class="equacao mono">
+              k̂<sub>{{ reg.codigo }}</sub> = {{ reg.a | num }} {{ sinal(reg.b) }} {{ abs(reg.b) | num }} · K<sub>total</sub>
+            </div>
+          </div>
+
+          <!-- AnovaTable -->
+          <div class="panel">
+            <h4>ANOVA</h4>
+            <table class="data-table anova-table">
+              <thead>
+                <tr>
+                  <th>Fonte</th>
+                  <th>gl</th>
+                  <th>SQ</th>
+                  <th>QM</th>
+                  <th>F</th>
+                  <th>Valor-p (F de significação)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Regressão</td>
+                  <td class="num">{{ reg.anova.regressao.gl }}</td>
+                  <td class="num">{{ reg.anova.regressao.sq | num }}</td>
+                  <td class="num">{{ reg.anova.regressao.qm | num }}</td>
+                  <td class="num strong">{{ reg.anova.regressao.f | num: 2 }}</td>
+                  <td class="num strong" [class.sig]="reg.anova.regressao.p < 0.05">{{ reg.anova.regressao.p | num }}</td>
+                </tr>
+                <tr>
+                  <td>Resíduo</td>
+                  <td class="num">{{ reg.anova.residuo.gl }}</td>
+                  <td class="num">{{ reg.anova.residuo.sq | num }}</td>
+                  <td class="num">{{ reg.anova.residuo.qm | num }}</td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr class="total">
+                  <td>Total</td>
+                  <td class="num">{{ reg.anova.total.gl }}</td>
+                  <td class="num">{{ reg.anova.total.sq | num }}</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="anova-nota">
+              F = QM<sub>regressão</sub> / QM<sub>resíduo</sub> com (1, {{ reg.anova.residuo.gl }}) gl:
+              @if (reg.anova.regressao.p < 0.01) {
+                <b class="ok">regressão significativa a 1% (**)</b>
+              } @else if (reg.anova.regressao.p < 0.05) {
+                <b class="ok">regressão significativa a 5% (*)</b>
+              } @else {
+                <b class="ns">regressão não significativa (ns)</b>
+              }
+            </p>
+          </div>
+        </div>
+
+        <!-- CoefficientsTable -->
+        <div class="panel">
+          <h4>Coeficientes da reta de regressão</h4>
+          <div class="table-wrap">
+            <table class="data-table coef-table">
+              <thead>
+                <tr>
+                  <th>Variável</th>
+                  <th>Coeficiente</th>
+                  <th>Erro padrão</th>
+                  <th>Stat t</th>
+                  <th>Valor-p</th>
+                  <th>IC 95% inferior</th>
+                  <th>IC 95% superior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Interseção (a)</td>
+                  <td class="num">{{ reg.coeficientes.intersecao.valor | num }}</td>
+                  <td class="num faint">{{ reg.coeficientes.intersecao.erroPadrao | num }}</td>
+                  <td class="num">{{ reg.coeficientes.intersecao.t | num: 2 }}</td>
+                  <td class="num">{{ reg.coeficientes.intersecao.p | num }}</td>
+                  <td class="num faint">{{ reg.coeficientes.intersecao.ic95[0] | num }}</td>
+                  <td class="num faint">{{ reg.coeficientes.intersecao.ic95[1] | num }}</td>
+                </tr>
+                <tr class="slope">
+                  <td>K total · inclinação (b)</td>
+                  <td class="num strong">{{ reg.coeficientes.inclinacao.valor | num }}</td>
+                  <td class="num faint">{{ reg.coeficientes.inclinacao.erroPadrao | num }}</td>
+                  <td class="num">{{ reg.coeficientes.inclinacao.t | num: 2 }}</td>
+                  <td class="num strong">{{ reg.coeficientes.inclinacao.p | num }}</td>
+                  <td class="num">{{ reg.coeficientes.inclinacao.ic95[0] | num }}</td>
+                  <td class="num">{{ reg.coeficientes.inclinacao.ic95[1] | num }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          @if (critico()?.codigo === reg.codigo) {
+            <div class="critico-box">
+              <span class="badge-critico">Estágio crítico</span>
+              <span>
+                <b>{{ reg.label }}</b> tem a maior inclinação b positiva entre os estágios com correlação significativa com K<sub>total</sub>
+                (Podoler &amp; Rogers, 1975).
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

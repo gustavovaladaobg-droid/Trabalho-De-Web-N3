@@ -1,0 +1,317 @@
+<section class="card card-pad stack">
+  <div class="head">
+    <div>
+      <h2 class="section-title">6. Determinação do Estágio Crítico &amp; Gráficos de Fator-Chave</h2>
+      <p class="section-subtitle">
+        Visualização das regressões lineares (k da fase × K total) conforme a metodologia de Podoler &amp; Rogers (1975) e da flutuação
+        espacial de k<sub>x</sub> e K<sub>total</sub> de Varley &amp; Gradwell (1960) nos {{ n() }} talhões.
+      </p>
+    </div>
+    <app-conferencia-backend rotulo="b do estágio crítico" [valor]="criticalStage()?.b" />
+  </div>
+
+  @if (n() < 3) {
+    <div class="empty-state panel">
+      <h3>Talhões insuficientes para os gráficos de regressão</h3>
+      <p>São necessários pelo menos 3 talhões com contagens. Atualmente: {{ n() }}.</p>
+    </div>
+  } @else {
+    <!-- ============================== PARTE A · RF015 ============================== -->
+
+    <!-- CriticalStageBanner -->
+    @if (criticalStage(); as c) {
+      <div class="critical-banner">
+        <div class="banner-eyebrow">Metodologia Varley &amp; Gradwell / Podoler &amp; Rogers / Pereira et al. (2018)</div>
+        <h3>Estágio Crítico Identificado: {{ c.label }} ({{ c.codigo }})</h3>
+        <p>
+          A fase <b>{{ c.label }} ({{ c.codigo }})</b>
+          @if (c.significativo) {
+            apresentou regressão linear estatisticamente significativa com o K total com a <b>maior inclinação da reta (b = {{ c.b | num: 3 }})</b>,
+            atuando como o <b>fator-chave regulador</b> da dinâmica populacional. O manejo nesta fase tende a ter o maior impacto sobre a mortalidade total.
+          } @else {
+            tem a maior inclinação positiva (b = {{ c.b | num: 3 }}), mas nenhuma correlação com o K total foi significativa a 5%: o diagnóstico é
+            indicativo e deve ser confirmado com mais talhões ou safras.
+          }
+        </p>
+        <div class="banner-chips">
+          <span class="chip dark">Fator-chave · Estágio crítico</span>
+          <span class="chip amber">Slope b = {{ c.b | num: 3 }}</span>
+          <span class="chip green">p = {{ c.p | num }} @if (c.significativo) {&lt; 0,05} @else {≥ 0,05}</span>
+          <span class="chip violet">R² = {{ c.r2 | num: 3 }}</span>
+          <span class="chip">r = {{ c.r | num: 3 }}</span>
+          <span class="chip">F = {{ c.f | num: 2 }}</span>
+          <span class="chip blue">IC 95% [{{ c.ic95b[0] | num: 3 }} – {{ c.ic95b[1] | num: 3 }}]</span>
+        </div>
+      </div>
+    } @else {
+      <div class="flash info"><span class="flash-text">Nenhum estágio apresentou inclinação positiva: não há estágio crítico definido.</span></div>
+    }
+
+    <div class="charts-a">
+      <!-- SlopeBarsChart -->
+      <div class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h3>Coeficientes angulares b<sub>i</sub> (Podoler &amp; Rogers, 1975)</h3>
+            <p class="muted">Contribuição de cada fase para a variação de K total · Σb<sub>i</sub> = {{ analise().somaB | num }}</p>
+          </div>
+        </div>
+        <div class="slope-bars">
+          @for (barra of barrasInclinacao().barras; track barra.codigo) {
+            <div class="slope-row" [class.critico]="barra.critico">
+              <span class="slope-label"><span class="code-badge">{{ barra.codigo }}</span></span>
+              <span class="slope-track">
+                <span class="slope-zero" [style.left.%]="barrasInclinacao().zero"></span>
+                <span
+                  class="slope-bar"
+                  [class.neg]="barra.b < 0"
+                  [style.left.%]="barra.inicio"
+                  [style.width.%]="barra.largura"
+                  [style.background]="barra.cor"
+                ></span>
+              </span>
+              <span class="slope-val mono">
+                {{ barra.b | num }}<sup class="sig">{{ barra.significancia === 'ns' ? 'ns' : barra.significancia }}</sup>
+              </span>
+              @if (barra.critico) {
+                <span class="badge-critico">Crítico</span>
+              }
+            </div>
+          }
+        </div>
+        <div class="identidade mono">Σb<sub>i</sub> = {{ analise().somaB | num }} (identidade algébrica: Σk<sub>x</sub> = K ⇒ Σb<sub>i</sub> = 1)</div>
+      </div>
+
+      <!-- VarleySvgChart -->
+      <div class="chart-card wide">
+        <div class="chart-head">
+          <div>
+            <h3>Flutuação espacial de k<sub>x</sub> e K total por talhão (Varley &amp; Gradwell, 1960)</h3>
+            <p class="muted">A curva parcial que acompanha mais fielmente o contorno da curva tracejada de K total indica o fator-chave.</p>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-sm btn-ghost" (click)="somenteCritico()" [disabled]="!criticalStage()">Só o crítico</button>
+            <button type="button" class="btn btn-sm" (click)="mostrarTodas()">Mostrar todas</button>
+          </div>
+        </div>
+        @let g = graficoFlutuacao();
+        <svg
+          class="fluctuation-svg"
+          [attr.viewBox]="'0 0 ' + FLUT.largura + ' ' + FLUT.altura"
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label="Gráfico de flutuação de k por fase e K total ao longo dos talhões"
+        >
+          @for (m of g.marcasY; track m.valor) {
+            <line class="grid" [attr.x1]="g.x0" [attr.x2]="g.x1" [attr.y1]="m.pos" [attr.y2]="m.pos" />
+            <text class="tick" [attr.x]="g.x0 - 8" [attr.y]="m.pos + 4" text-anchor="end">{{ rotuloEixo(m.valor) }}</text>
+          }
+          @for (m of g.marcasX; track m.valor) {
+            <line class="grid v" [attr.x1]="m.pos" [attr.x2]="m.pos" [attr.y1]="g.y1" [attr.y2]="g.y0" />
+            <text class="tick" [attr.x]="m.pos" [attr.y]="g.y0 + 18" text-anchor="middle">T{{ m.valor }}</text>
+          }
+          <line class="axis" [attr.x1]="g.x0" [attr.x2]="g.x1" [attr.y1]="g.zeroY" [attr.y2]="g.zeroY" />
+          <text class="axis-title" [attr.x]="(g.x0 + g.x1) / 2" [attr.y]="FLUT.altura - 6" text-anchor="middle">Talhão</text>
+          <text class="axis-title" [attr.x]="14" [attr.y]="(g.y0 + g.y1) / 2" text-anchor="middle" [attr.transform]="'rotate(-90 14 ' + (g.y0 + g.y1) / 2 + ')'">
+            Mortalidade (k)
+          </text>
+
+          @for (s of g.series; track s.codigo) {
+            @if (s.visivel) {
+              <polyline class="serie" [class.critica]="s.critico" [attr.points]="s.pontos" [attr.stroke]="s.cor" />
+              @for (p of s.marcadores; track p.talhao) {
+                <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="s.critico ? 4 : 3" [attr.fill]="s.cor">
+                  <title>{{ s.label }} · Talhão {{ p.talhao }}: k = {{ p.valor | num }}</title>
+                </circle>
+              }
+            }
+          }
+          @if (g.kTotal.visivel) {
+            <polyline class="serie k-total" [attr.points]="g.kTotal.pontos" [attr.stroke]="corK" />
+            @for (p of g.kTotal.marcadores; track p.talhao) {
+              <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" fill="#fffaf1" [attr.stroke]="corK" stroke-width="2">
+                <title>K total · Talhão {{ p.talhao }}: K = {{ p.valor | num }}</title>
+              </circle>
+            }
+          }
+        </svg>
+        <div class="legenda">
+          <button type="button" class="legenda-item" [class.off]="!g.kTotal.visivel" (click)="alternarSerie('K')">
+            <span class="swatch dashed" [style.border-color]="corK"></span>K total
+          </button>
+          @for (s of g.series; track s.codigo) {
+            <button type="button" class="legenda-item" [class.off]="!s.visivel" [class.critico]="s.critico" (click)="alternarSerie(s.codigo)">
+              <span class="swatch" [style.background]="s.cor"></span>k {{ s.codigo }} <span class="mono muted">r = {{ s.r | num: 3 }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Gráfico combinado das retas -->
+    <div class="chart-card">
+      <div class="chart-head">
+        <div>
+          <h3>Regressões das fases vs K total (determinação do estágio crítico)</h3>
+          <p class="muted">Todas as retas k̂<sub>x</sub> = a + b·K<sub>total</sub> no mesmo plano; a mais inclinada (em destaque) é a do estágio crítico.</p>
+        </div>
+      </div>
+      @let gc = graficoCombinado();
+      <svg class="combined-svg" [attr.viewBox]="'0 0 ' + FLUT.largura + ' ' + FLUT.altura" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Retas de regressão de todas as fases">
+        @for (m of gc.marcasY; track m.valor) {
+          <line class="grid" [attr.x1]="FLUT.esq" [attr.x2]="FLUT.largura - FLUT.dir" [attr.y1]="m.pos" [attr.y2]="m.pos" />
+          <text class="tick" [attr.x]="FLUT.esq - 8" [attr.y]="m.pos + 4" text-anchor="end">{{ rotuloEixo(m.valor) }}</text>
+        }
+        @for (m of gc.marcasX; track m.valor) {
+          <text class="tick" [attr.x]="m.pos" [attr.y]="FLUT.altura - FLUT.base + 18" text-anchor="middle">{{ rotuloEixo(m.valor) }}</text>
+        }
+        @if (gc.zeroY !== null) {
+          <line class="axis" [attr.x1]="FLUT.esq" [attr.x2]="FLUT.largura - FLUT.dir" [attr.y1]="gc.zeroY" [attr.y2]="gc.zeroY" />
+        }
+        <text class="axis-title" [attr.x]="(FLUT.esq + FLUT.largura - FLUT.dir) / 2" [attr.y]="FLUT.altura - 6" text-anchor="middle">K total</text>
+        <text class="axis-title" x="14" [attr.y]="FLUT.altura / 2" text-anchor="middle" [attr.transform]="'rotate(-90 14 ' + FLUT.altura / 2 + ')'">k da fase</text>
+        <defs>
+          <clipPath id="clip-combinado">
+            <rect [attr.x]="FLUT.esq" [attr.y]="FLUT.topo" [attr.width]="FLUT.largura - FLUT.esq - FLUT.dir" [attr.height]="FLUT.altura - FLUT.topo - FLUT.base" />
+          </clipPath>
+        </defs>
+        @for (e of gc.estagios; track e.codigo) {
+          <line
+            class="reta"
+            [class.critica]="e.critico"
+            [class.fraca]="!e.critico"
+            clip-path="url(#clip-combinado)"
+            [attr.x1]="e.reta.x1"
+            [attr.y1]="e.reta.y1"
+            [attr.x2]="e.reta.x2"
+            [attr.y2]="e.reta.y2"
+            [attr.stroke]="e.cor"
+          />
+          @for (p of e.pontos; track $index) {
+            <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="e.critico ? 4.5 : 3.5" [attr.fill]="e.cor" [attr.opacity]="e.critico ? 1 : 0.75" />
+          }
+        }
+      </svg>
+      <div class="legenda">
+        <span class="label-caps">Fases e inclinações da reta (b):</span>
+        @for (e of criticalStages(); track e.codigo) {
+          <span class="legenda-item static" [class.critico]="e.critico">
+            <span class="swatch round" [style.background]="e.cor"></span>{{ e.codigo }}: b = {{ e.b | num: 3 }}
+            <span class="mono muted">({{ e.significancia === 'ns' ? 'ns' : 'p = ' + (e.p | num: 3) + ' ' + e.significancia }})</span>
+            @if (e.critico) {
+              <span class="badge-critico">Estágio crítico</span>
+            }
+          </span>
+        }
+      </div>
+    </div>
+
+    <!-- ============================== PARTE B · RF016 ============================== -->
+    <div class="part-b-title">
+      <h2 class="section-title small">Dispersão e reta de regressão (k<sub>x</sub> × K<sub>total</sub>) por estágio</h2>
+      <p class="section-subtitle">
+        Cada ponto é um talhão (X = K<sub>total</sub>, Y = k<sub>x</sub>); a reta é o ajuste de mínimos quadrados k̂<sub>x</sub> = a + b·K<sub>total</sub>.
+      </p>
+    </div>
+
+    <!-- ScatterGrid -->
+    <div class="scatter-grid">
+      @for (sp of scatterPlots(); track sp.codigo) {
+        <div class="scatter-card" [class.critico]="sp.critico">
+          <div class="scatter-head">
+            <span class="stage-cell"><span class="swatch round" [style.background]="sp.cor"></span><b>{{ sp.label }}</b> <span class="mono muted">({{ sp.codigo }})</span></span>
+            @if (sp.critico) {
+              <span class="badge-critico">ESTÁGIO CRÍTICO</span>
+            } @else {
+              <span class="sig-pill" [class.ns]="sp.significancia === 'ns'">{{ sp.significancia }}</span>
+            }
+          </div>
+          <svg class="scatter-svg" [attr.viewBox]="'0 0 ' + DISP.largura + ' ' + DISP.altura" preserveAspectRatio="xMidYMid meet" role="img" [attr.aria-label]="'Dispersão de k ' + sp.codigo + ' por K total'">
+            @for (m of sp.marcasY; track m.valor) {
+              <line class="grid" [attr.x1]="DISP.esq" [attr.x2]="DISP.largura - DISP.dir" [attr.y1]="m.pos" [attr.y2]="m.pos" />
+              <text class="tick" [attr.x]="DISP.esq - 6" [attr.y]="m.pos + 4" text-anchor="end">{{ rotuloEixo(m.valor) }}</text>
+            }
+            @for (m of sp.marcasX; track m.valor) {
+              <line class="grid v" [attr.x1]="m.pos" [attr.x2]="m.pos" [attr.y1]="DISP.topo" [attr.y2]="DISP.altura - DISP.base" />
+              <text class="tick" [attr.x]="m.pos" [attr.y]="DISP.altura - DISP.base + 16" text-anchor="middle">{{ rotuloEixo(m.valor) }}</text>
+            }
+            @if (sp.zeroY !== null) {
+              <line class="axis" [attr.x1]="DISP.esq" [attr.x2]="DISP.largura - DISP.dir" [attr.y1]="sp.zeroY" [attr.y2]="sp.zeroY" />
+            }
+            <text class="axis-title" [attr.x]="(DISP.esq + DISP.largura - DISP.dir) / 2" [attr.y]="DISP.altura - 6" text-anchor="middle">K total</text>
+            <text class="axis-title" x="12" [attr.y]="DISP.altura / 2 - 10" text-anchor="middle" [attr.transform]="'rotate(-90 12 ' + (DISP.altura / 2 - 10) + ')'">
+              k {{ sp.codigo }}
+            </text>
+            <line class="reta" [class.critica]="sp.critico" [attr.x1]="sp.reta.x1" [attr.y1]="sp.reta.y1" [attr.x2]="sp.reta.x2" [attr.y2]="sp.reta.y2" [attr.stroke]="sp.cor" />
+            @for (p of sp.pontos; track p.talhao) {
+              <circle class="ponto" [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" [attr.fill]="sp.cor">
+                <title>Talhão {{ p.talhao }}: K = {{ p.kTotal | num }}, k = {{ p.kx | num }}</title>
+              </circle>
+              <text class="ponto-label" [attr.x]="p.x + 6" [attr.y]="p.y - 6">T{{ p.talhao }}</text>
+            }
+          </svg>
+          <div class="scatter-foot">
+            <div class="equacao mono">k̂ = {{ sp.a | num }} {{ sinal(sp.b) }} {{ abs(sp.b) | num }}·K</div>
+            <div class="metricas mono">
+              <span>b = <b>{{ sp.b | num }}</b></span>
+              <span>R² = {{ sp.r2 | num }}</span>
+              <span>r = {{ sp.r | num }}</span>
+              <span>p = {{ sp.p | num }}</span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- ComparisonTable -->
+    <div class="table-wrap">
+      <table class="data-table comparison-table">
+        <thead>
+          <tr>
+            <th>Estágio</th>
+            <th>Inclinação b<sub>i</sub></th>
+            <th>Interseção a<sub>i</sub></th>
+            <th>IC 95% de b</th>
+            <th>r (Varley &amp; Gradwell)</th>
+            <th>R²</th>
+            <th>F</th>
+            <th>Valor-p</th>
+            <th>Diagnóstico</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of criticalStages(); track e.codigo) {
+            <tr [class.critico]="e.critico">
+              <td>
+                <span class="stage-cell"><span class="swatch round" [style.background]="e.cor"></span>{{ e.label }}</span>
+              </td>
+              <td class="num strong">{{ e.b | num }}</td>
+              <td class="num faint">{{ e.a | num }}</td>
+              <td class="num faint">[{{ e.ic95b[0] | num: 3 }}; {{ e.ic95b[1] | num: 3 }}]</td>
+              <td class="num">{{ e.r | num }}</td>
+              <td class="num">{{ e.r2 | num }}</td>
+              <td class="num">{{ e.f | num: 2 }}</td>
+              <td class="num strong">{{ e.p | num }} <sup>{{ e.significancia }}</sup></td>
+              <td>
+                @if (e.critico) {
+                  <span class="badge-critico">Estágio crítico</span>
+                } @else if (e.significativo) {
+                  <span class="pill pill-green">Correlação significativa</span>
+                } @else {
+                  <span class="pill">Não determinante</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Σ</td>
+            <td class="num">{{ analise().somaB | num }}</td>
+            <td colspan="7"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  }
+</section>

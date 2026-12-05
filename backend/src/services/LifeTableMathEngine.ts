@@ -124,19 +124,39 @@ export interface KSummaryStats {
   talhaoMaiorK: { numero: number; kTotal: number } | null;
 }
 
+export type Significancia = '**' | '*' | 'ns';
+
 export interface CorrelationCell {
   r: number;
   t: number;
   gl: number;
   p: number;
+  /** ** = significativo a 1%, * = significativo a 5%, ns = não significativo. */
+  significancia: Significancia;
+}
+
+export interface CorrelationWithK {
+  codigo: string;
+  label: string;
+  r: number;
+  r2: number;
+  t: number;
+  gl: number;
+  p: number;
+  significancia: Significancia;
 }
 
 export interface CorrelationMatrix {
+  n: number;
   variaveis: Array<{ codigo: string; label: string }>;
   matriz: CorrelationCell[][];
+  /** Cada kx contra Ktotal (tabela r, R², t, gl, p da Aba 5). */
+  comK: CorrelationWithK[];
 }
 
 export interface AnovaRegressionResult {
+  codigo?: string;
+  label?: string;
   xLabel: string;
   yLabel: string;
   n: number;
@@ -160,8 +180,39 @@ export interface AnovaRegressionResult {
 export interface CriticalStageAnalysis {
   n: number;
   somaB: number;
-  estagios: Array<{ codigo: string; label: string; b: number; a: number; r: number; r2: number; p: number; significativo: boolean }>;
-  critico: { codigo: string; label: string; b: number; r: number; p: number; significativo: boolean } | null;
+  estagios: Array<{
+    codigo: string;
+    label: string;
+    b: number;
+    a: number;
+    r: number;
+    r2: number;
+    p: number;
+    f: number;
+    pF: number;
+    ic95b: [number, number];
+    significativo: boolean;
+    significancia: Significancia;
+  }>;
+  critico: {
+    codigo: string;
+    label: string;
+    b: number;
+    a: number;
+    r: number;
+    r2: number;
+    p: number;
+    f: number;
+    ic95b: [number, number];
+    significativo: boolean;
+  } | null;
+}
+
+/** Séries da flutuação espacial de kx e Ktotal ao longo dos talhões (Varley & Gradwell, 1960). */
+export interface FluctuationSeries {
+  talhoes: number[];
+  kTotal: number[];
+  series: Array<{ codigo: string; label: string; valores: number[]; r: number }>;
 }
 
 export interface CompleteAnalysis {
@@ -171,6 +222,7 @@ export interface CompleteAnalysis {
   correlacao: CorrelationMatrix;
   regressoes: AnovaRegressionResult[];
   estagioCritico: CriticalStageAnalysis;
+  flutuacao: FluctuationSeries;
 }
 
 @Injectable()
@@ -436,7 +488,12 @@ export class LifeTableMathEngine {
         return this.correlationTest(r, vi.valores.length);
       }),
     );
-    return { variaveis: variaveis.map(({ codigo, label }) => ({ codigo, label })), matriz };
+    const ultima = matriz.length - 1;
+    const comK: CorrelationWithK[] = resumo.estagios.map((e, i) => {
+      const cel = matriz[ultima][i];
+      return { codigo: e.codigo, label: e.label, r: cel.r, r2: cel.r * cel.r, t: cel.t, gl: cel.gl, p: cel.p, significancia: cel.significancia };
+    });
+    return { n: resumo.n, variaveis: variaveis.map(({ codigo, label }) => ({ codigo, label })), matriz, comK };
   }
 
   // -------------------------------------------------------------------------------------
@@ -515,9 +572,11 @@ export class LifeTableMathEngine {
   /** Regressão de cada kx (Y) em função de Ktotal (X), como na planilha. */
   computeStageRegressions(tables: PlotLifeTable[], stages: StageInput[]): AnovaRegressionResult[] {
     const resumo = this.computeKSummaryStats(tables, stages);
-    return resumo.estagios.map((estagio) =>
-      this.linearRegressionAnova(resumo.kTotal.valores, estagio.valores, 'K total', `k ${estagio.codigo}`),
-    );
+    return resumo.estagios.map((estagio) => ({
+      codigo: estagio.codigo,
+      label: estagio.label,
+      ...this.linearRegressionAnova(resumo.kTotal.valores, estagio.valores, 'K total', `k ${estagio.codigo}`),
+    }));
   }
 
   // -------------------------------------------------------------------------------------
@@ -530,7 +589,7 @@ export class LifeTableMathEngine {
    */
   computeCriticalStageAnalysis(tables: PlotLifeTable[], stages: StageInput[]): CriticalStageAnalysis {
     const resumo = this.computeKSummaryStats(tables, stages);
-    const estagios = resumo.estagios.map((estagio) => {
+    const estagios: CriticalStageAnalysis['estagios'] = resumo.estagios.map((estagio) => {
       const reg = this.linearRegressionAnova(resumo.kTotal.valores, estagio.valores);
       const teste = this.correlationTest(reg.r, resumo.n);
       return {
@@ -541,31 +600,41 @@ export class LifeTableMathEngine {
         r: reg.r,
         r2: reg.r2,
         p: teste.p,
+        f: reg.anova.regressao.f,
+        pF: reg.anova.regressao.p,
+        ic95b: reg.coeficientes.inclinacao.ic95,
         significativo: reg.r > 0 && teste.p < 0.05,
+        significancia: teste.significancia,
       };
     });
 
-    const escolher = (candidatos: typeof estagios) =>
-      candidatos.reduce<(typeof estagios)[number] | null>(
-        (melhor, e) => (e.b > 0 && (melhor === null || e.b > melhor.b) ? e : melhor),
-        null,
-      );
+    type Estagio = CriticalStageAnalysis['estagios'][number];
+    const escolher = (candidatos: Estagio[]) =>
+      candidatos.reduce<Estagio | null>((melhor, e) => (e.b > 0 && (melhor === null || e.b > melhor.b) ? e : melhor), null);
 
     let critico: CriticalStageAnalysis['critico'] = null;
     if (resumo.n >= 2) {
-      const escolhido = escolher(estagios.filter((e) => e.significativo)) ?? escolher(estagios);
-      if (escolhido) {
-        critico = {
-          codigo: escolhido.codigo,
-          label: escolhido.label,
-          b: escolhido.b,
-          r: escolhido.r,
-          p: escolhido.p,
-          significativo: escolhido.significativo,
-        };
+      const e = escolher(estagios.filter((x) => x.significativo)) ?? escolher(estagios);
+      if (e) {
+        critico = { codigo: e.codigo, label: e.label, b: e.b, a: e.a, r: e.r, r2: e.r2, p: e.p, f: e.f, ic95b: e.ic95b, significativo: e.significativo };
       }
     }
     return { n: resumo.n, somaB: estagios.reduce((acc, e) => acc + e.b, 0), estagios, critico };
+  }
+
+  /** RF015: séries de kx e Ktotal por talhão para o gráfico de flutuação de Varley & Gradwell. */
+  computeFluctuationSeries(tables: PlotLifeTable[], stages: StageInput[]): FluctuationSeries {
+    const resumo = this.computeKSummaryStats(tables, stages);
+    return {
+      talhoes: resumo.talhoes.map((t) => t.numero),
+      kTotal: resumo.kTotal.valores,
+      series: resumo.estagios.map((e) => ({
+        codigo: e.codigo,
+        label: e.label,
+        valores: e.valores,
+        r: this.pearson(resumo.kTotal.valores, e.valores),
+      })),
+    };
   }
 
   computeCompleteAnalysis(plots: PlotInput[], stages: StageInput[], options: LifeTableOptions = {}): CompleteAnalysis {
@@ -577,6 +646,7 @@ export class LifeTableMathEngine {
       correlacao: this.computeCorrelationMatrix(tabelasPorTalhao, stages),
       regressoes: this.computeStageRegressions(tabelasPorTalhao, stages),
       estagioCritico: this.computeCriticalStageAnalysis(tabelasPorTalhao, stages),
+      flutuacao: this.computeFluctuationSeries(tabelasPorTalhao, stages),
     };
   }
 
@@ -617,10 +687,15 @@ export class LifeTableMathEngine {
 
   correlationTest(r: number, n: number): CorrelationCell {
     const gl = Math.max(n - 2, 0);
-    if (gl === 0) return { r, t: 0, gl, p: 1 };
-    if (Math.abs(r) >= 1) return { r, t: r > 0 ? Infinity : -Infinity, gl, p: 0 };
+    if (gl === 0) return { r, t: 0, gl, p: 1, significancia: 'ns' };
+    if (Math.abs(r) >= 1) return { r, t: r > 0 ? Infinity : -Infinity, gl, p: 0, significancia: '**' };
     const t = r * Math.sqrt(gl / (1 - r * r));
-    return { r, t, gl, p: this.studentTTwoTailedP(t, gl) };
+    const p = this.studentTTwoTailedP(t, gl);
+    return { r, t, gl, p, significancia: this.significancia(p) };
+  }
+
+  significancia(p: number): Significancia {
+    return p < 0.01 ? '**' : p < 0.05 ? '*' : 'ns';
   }
 
   studentTTwoTailedP(t: number, df: number): number {

@@ -173,11 +173,106 @@ export interface MeanLifeTable {
   estagioMaiorMI: { codigo: string; label: string; valor: number; pct: number } | null;
 }
 
+export type Significancia = '**' | '*' | 'ns';
+
+export interface KStageStats {
+  codigo: string;
+  label: string;
+  valores: number[];
+  soma: number;
+  media: number;
+  dp: number;
+  ep: number;
+  pctK: number;
+}
+
+/** RF012: matriz transposta de kx por talhão e linhas de resumo estatístico. */
+export interface KSummaryStats {
+  n: number;
+  talhoes: Array<{ numero: number; nome: string; k: Record<string, number>; kTotal: number; estagioMaiorK: string | null }>;
+  estagios: KStageStats[];
+  kTotal: { valores: number[]; soma: number; media: number; dp: number; ep: number; pctK: number };
+  talhaoMenorK: { numero: number; kTotal: number } | null;
+  talhaoMaiorK: { numero: number; kTotal: number } | null;
+}
+
+export interface CorrelationCell {
+  r: number;
+  /** null quando |r| = 1 (t infinito). */
+  t: number | null;
+  gl: number;
+  p: number;
+  significancia: Significancia;
+}
+
+/** RF013: matriz de Pearson entre os estágios imaturos e Ktotal (última variável). */
+export interface CorrelationMatrix {
+  n: number;
+  variaveis: Array<{ codigo: string; label: string }>;
+  matriz: CorrelationCell[][];
+  comK: Array<{ codigo: string; label: string; r: number; r2: number; t: number | null; gl: number; p: number; significancia: Significancia }>;
+}
+
+/** RF014: regressão linear simples kx = a + b·Ktotal com ANOVA e coeficientes (IC 95%). */
+export interface AnovaRegressionResult {
+  codigo?: string;
+  label?: string;
+  xLabel: string;
+  yLabel: string;
+  n: number;
+  a: number;
+  b: number;
+  r: number;
+  r2: number;
+  r2Ajustado: number;
+  erroPadraoEstimativa: number;
+  anova: {
+    regressao: { gl: number; sq: number; qm: number; f: number; p: number };
+    residuo: { gl: number; sq: number; qm: number };
+    total: { gl: number; sq: number };
+  };
+  coeficientes: {
+    intersecao: { valor: number; erroPadrao: number; t: number; p: number; ic95: [number, number] };
+    inclinacao: { valor: number; erroPadrao: number; t: number; p: number; ic95: [number, number] };
+  };
+}
+
 export interface CriticalStageComparison {
   n: number;
   somaB: number;
-  estagios: Array<{ codigo: string; label: string; b: number; a: number; r: number; r2: number; p: number; significativo: boolean }>;
-  critico: { codigo: string; label: string; b: number; r: number; p: number; significativo: boolean } | null;
+  estagios: Array<{
+    codigo: string;
+    label: string;
+    b: number;
+    a: number;
+    r: number;
+    r2: number;
+    p: number;
+    f: number;
+    pF: number;
+    ic95b: [number, number];
+    significativo: boolean;
+    significancia: Significancia;
+  }>;
+  critico: {
+    codigo: string;
+    label: string;
+    b: number;
+    a: number;
+    r: number;
+    r2: number;
+    p: number;
+    f: number;
+    ic95b: [number, number];
+    significativo: boolean;
+  } | null;
+}
+
+/** RF015: séries de kx e Ktotal ao longo dos talhões (Varley & Gradwell, 1960). */
+export interface FluctuationSeries {
+  talhoes: number[];
+  kTotal: number[];
+  series: Array<{ codigo: string; label: string; valores: number[]; r: number }>;
 }
 
 /** Parte da resposta de POST /api/analise/calcular usada para conferência. */
@@ -188,6 +283,9 @@ export interface AnaliseBackendResumo {
   tabelasPorTalhao: PlotLifeTable[];
   tabelaMedia: MeanLifeTable;
   estagioCritico: CriticalStageComparison;
+  kSummary: KSummaryStats;
+  correlacao: CorrelationMatrix;
+  regressoes: AnovaRegressionResult[];
 }
 
-export type AbaId = 0 | 1 | 2 | 3;
+export type AbaId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
