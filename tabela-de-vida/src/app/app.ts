@@ -12,6 +12,7 @@ import { TabelaMediaComponent } from './components/tabela-media.component';
 import { MatrizKComponent } from './components/matriz-k.component';
 import { CorrelacaoRegressaoComponent } from './components/correlacao-regressao.component';
 import { GraficosEstagioCriticoComponent } from './components/graficos-estagio-critico.component';
+import { RankingCriticidadeComponent } from './components/ranking-criticidade.component';
 
 interface EtapaNavegacao {
   id: AbaId;
@@ -20,7 +21,7 @@ interface EtapaNavegacao {
   cabecalho: string;
 }
 
-/** Shell da SPA: barra lateral, cabeçalho, faixa de notificações e abas 0 a 6. */
+/** Shell da SPA: barra lateral, cabeçalho, faixa de notificações e abas 0 a 7. */
 @Component({
   selector: 'app-root',
   imports: [
@@ -33,6 +34,7 @@ interface EtapaNavegacao {
     MatrizKComponent,
     CorrelacaoRegressaoComponent,
     GraficosEstagioCriticoComponent,
+    RankingCriticidadeComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -56,6 +58,7 @@ export class App {
     { id: 4, titulo: 'Matriz de k & K total', subtitulo: 'Média, DP e erro padrão', cabecalho: '4. Matriz de Valores de k e K total' },
     { id: 5, titulo: 'Correlação & Regressão', subtitulo: 'Pearson & ANOVA', cabecalho: '5. Correlação de Pearson & ANOVA de Regressão' },
     { id: 6, titulo: 'Gráficos & Estágio Crítico', subtitulo: 'Inclinações bi e dispersão', cabecalho: '6. Determinação do Estágio Crítico & Gráficos' },
+    { id: 7, titulo: 'Ranking de Criticidade', subtitulo: 'Pódio & 4 critérios', cabecalho: '7. Ranking de Criticidade dos Estágios' },
   ];
 
   protected readonly cenario = this.lifeTable.cenarioAtivo;

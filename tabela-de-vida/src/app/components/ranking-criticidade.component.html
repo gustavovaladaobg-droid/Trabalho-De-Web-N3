@@ -1,0 +1,232 @@
+<section class="card card-pad stack">
+  <div class="head">
+    <div>
+      <h2 class="section-title">7. Ranking de Criticidade dos Estágios de Desenvolvimento</h2>
+      <p class="section-subtitle">
+        Hierarquização de todas as fases imaturas pela sua contribuição para a mortalidade total da população nos {{ n() }} talhões
+        (Podoler &amp; Rogers, 1975; Varley &amp; Gradwell, 1960; Pereira et al., 2018).
+      </p>
+    </div>
+    @if (ranking().fatorChave; as fc) {
+      <div class="key-box" title="Estágio crítico de Podoler &amp; Rogers (independe do critério de ordenação)">
+        <span class="label-caps">Fator-chave populacional</span>
+        <strong>{{ rotulo(fc) }}</strong>
+        <span class="mono">b = {{ fc.b | num: 3 }} (p = {{ fc.p | num: 4 }}{{ fc.significativo ? '' : ', ns' }})</span>
+      </div>
+    }
+  </div>
+  <app-conferencia-backend rotulo="b do 1º lugar (Podoler &amp; Rogers)" [valor]="ranking().fatorChave?.b" />
+
+  @if (rankedStages().length === 0) {
+    <div class="empty-state panel">
+      <h3>Sem estágios imaturos para classificar</h3>
+      <p>Cadastre ao menos duas fases e contagens nos talhões na Aba 1.</p>
+    </div>
+  } @else {
+    <!-- ============================== CriteriaSelector · RF018 ============================== -->
+    <div class="criteria">
+      <span class="label-caps">Critério de ordenação</span>
+      <div class="criteria-grid" role="radiogroup" aria-label="Critério de ordenação do ranking">
+        @for (c of criterios; track c.id; let i = $index) {
+          <button
+            type="button"
+            class="criterion-card"
+            role="radio"
+            [attr.aria-checked]="selectedCriterion() === c.id"
+            [class.active]="selectedCriterion() === c.id"
+            (click)="selectCriterion(c.id)"
+          >
+            <span class="crit-num">({{ i + 1 }})</span>
+            <span class="crit-title">{{ c.titulo }}</span>
+            <span class="crit-metric">{{ c.metrica }}</span>
+          </button>
+        }
+      </div>
+      <div class="method">
+        <b>{{ criterioAtivo().titulo }}:</b> {{ criterioAtivo().descricao }}
+      </div>
+    </div>
+
+    @if (n() < 3 && (selectedCriterion() === 'podoler' || selectedCriterion() === 'r2')) {
+      <div class="flash info">
+        <span class="flash-text">Com {{ n() }} talhão(ões) não há graus de liberdade para a regressão (gl = n − 2): b, r, R² e p ficam indefinidos.</span>
+      </div>
+    }
+
+    <!-- ============================== PodiumCards · RF017 ============================== -->
+    <div class="podium-grid">
+      @for (e of podio(); track e.codigo) {
+        <article class="podium-card" [class]="'pos-' + e.posicao">
+          <header>
+            <span class="place">
+              <span class="place-num">0{{ e.posicao }}</span>
+              <span class="place-txt">{{ ordinal(e.posicao) }} lugar</span>
+            </span>
+            <div class="stage">
+              <div class="stage-name"><span class="code-badge">{{ e.codigo }}</span> {{ e.label }}</div>
+              <div class="stage-class" [class]="e.classe">{{ descricaoClasse(e.classe) }}</div>
+            </div>
+          </header>
+
+          <div class="impact">
+            <div class="impact-head">
+              <span>Impacto relativo · {{ valorCriterio(e) }}</span>
+              <b>{{ e.score | num: 0 }}%</b>
+            </div>
+            <div class="bar"><span [style.width.%]="e.score"></span></div>
+          </div>
+
+          <dl class="metrics">
+            <div>
+              <dt>Inclinação (b)</dt>
+              <dd>{{ e.b | num: 3 }}</dd>
+              <small>IC95% {{ e.ic95b[0] | num: 2 }} a {{ e.ic95b[1] | num: 2 }}</small>
+            </div>
+            <div>
+              <dt>Significância (p)</dt>
+              <dd [class.sig]="e.significativo">
+                {{ e.p | num: 4 }}
+                @if (e.significancia !== 'ns') {<sup>({{ e.significancia }})</sup>}
+              </dd>
+              <small>r = {{ e.r | num: 3 }}</small>
+            </div>
+            <div>
+              <dt>R² (ajuste)</dt>
+              <dd>{{ e.r2 * 100 | num: 1 }}%</dd>
+              <small>F = {{ e.f | num: 2 }}</small>
+            </div>
+            <div>
+              <dt>Mortalidade indispensável</dt>
+              <dd>{{ e.miPct | pct }}</dd>
+              <small>100q<sub>x</sub> = {{ e.q100 | pct }}</small>
+            </div>
+            <div>
+              <dt>Aumento pop. suprimido</dt>
+              <dd class="up">+{{ e.aumentoPop | num: 1 }}%</dd>
+              <small>1/S<sub>x</sub> = {{ e.potencial | num: 3 }}</small>
+            </div>
+            <div>
+              <dt>k médio (± EP)</dt>
+              <dd>{{ e.kMedio | num }}</dd>
+              <small>± {{ e.kEp | num }}</small>
+            </div>
+          </dl>
+
+          <p class="why">{{ e.justificativa }}</p>
+        </article>
+      }
+    </div>
+
+    @if (demais().length > 0) {
+      <div class="rest-grid">
+        @for (e of demais(); track e.codigo) {
+          <div class="rest-card">
+            <span class="place-num small">0{{ e.posicao }}</span>
+            <span class="code-badge">{{ e.codigo }}</span>
+            <span class="rest-name">{{ e.label }}</span>
+            <span class="rest-class" [class]="e.classe">{{ descricaoClasse(e.classe) }}</span>
+            <div class="bar thin"><span [style.width.%]="e.score"></span></div>
+            <b class="mono">{{ e.score | num: 0 }}%</b>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ============================== MipRecommendation · RF018 ============================== -->
+    <div class="recommendation-box">
+      <div class="label-caps">Recomendação de MIP · {{ rotuloCriterio() }}</div>
+      <p>{{ ranking().recomendacao }}</p>
+    </div>
+
+    <!-- ============================== Comparativo de bi com IC 95% ============================== -->
+    @let g = graficoIC();
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>Comparativo visual das inclinações b<sub>i</sub> com intervalo de confiança (IC 95%)</h3>
+        <p class="muted">
+          Estágios na ordem do critério ativo. Intervalos que não cruzam o zero indicam inclinação significativa · Σb<sub>i</sub> = {{ somaB() | num }}
+        </p>
+      </div>
+      <svg [attr.viewBox]="'0 0 ' + IC.largura + ' ' + g.altura" class="ic-chart" role="img" aria-label="Inclinações b com intervalo de confiança de 95%">
+        @for (m of g.marcas; track m.valor) {
+          <line [attr.x1]="m.pos" [attr.x2]="m.pos" [attr.y1]="IC.topo" [attr.y2]="g.eixoY" class="grid" />
+          <text [attr.x]="m.pos" [attr.y]="g.eixoY + 18" text-anchor="middle" class="tick">{{ m.valor | num: 2 }}</text>
+        }
+        <line [attr.x1]="g.zero" [attr.x2]="g.zero" [attr.y1]="IC.topo" [attr.y2]="g.eixoY" class="zero" />
+        <text [attr.x]="(IC.esq + IC.largura - IC.dir) / 2" [attr.y]="g.eixoY + 36" text-anchor="middle" class="axis-title">
+          Inclinação b (k da fase × K total)
+        </text>
+        @for (l of g.linhas; track l.codigo) {
+          <g class="ic-row" [class]="l.classe">
+            <text [attr.x]="IC.esq - 12" [attr.y]="l.y + 4" text-anchor="end" class="row-label">{{ l.posicao }}º · {{ l.codigo }}</text>
+            <line [attr.x1]="l.x1" [attr.x2]="l.x2" [attr.y1]="l.y" [attr.y2]="l.y" class="ic-line" />
+            <line [attr.x1]="l.x1" [attr.x2]="l.x1" [attr.y1]="l.y - 6" [attr.y2]="l.y + 6" class="ic-line" />
+            <line [attr.x1]="l.x2" [attr.x2]="l.x2" [attr.y1]="l.y - 6" [attr.y2]="l.y + 6" class="ic-line" />
+            <circle [attr.cx]="l.x" [attr.cy]="l.y" r="6" class="ic-dot" />
+            <text [attr.x]="IC.largura - IC.dir + 12" [attr.y]="l.y + 4" class="row-value">
+              b = {{ l.b | num: 3 }}{{ l.significancia === 'ns' ? ' ns' : ' ' + l.significancia }}
+            </text>
+          </g>
+        }
+      </svg>
+    </div>
+
+    <!-- ============================== RankingTable · RF017 ============================== -->
+    <div class="block-title">
+      <h3>Tabela completa de classificação hierárquica</h3>
+      <span class="muted">Ordenada por: {{ rotuloCriterio() }}</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table ranking-table">
+        <thead>
+          <tr>
+            <th>Posição</th>
+            <th>Fase</th>
+            <th>Score</th>
+            <th>b<sub>i</sub></th>
+            <th>IC 95% (b)</th>
+            <th>r</th>
+            <th>R²</th>
+            <th>F</th>
+            <th>p</th>
+            <th>MI<sub>x</sub> (%)</th>
+            <th>100q<sub>x</sub></th>
+            <th>1/S<sub>x</sub></th>
+            <th>k̄<sub>x</sub> ± EP</th>
+            <th class="left">Justificativa</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of rankedStages(); track e.codigo) {
+            <tr [class.top]="e.posicao === 1">
+              <td><span class="pos-pill" [class.gold]="e.posicao === 1">{{ ordinal(e.posicao) }}</span></td>
+              <td class="left">
+                <span class="stage-cell"><span class="code-badge">{{ e.codigo }}</span>{{ e.label }}</span>
+              </td>
+              <td class="num">
+                <span class="score-cell"><span class="bar thin"><span [style.width.%]="e.score"></span></span>{{ e.score | num: 1 }}%</span>
+              </td>
+              <td class="num strong">{{ e.b | num }}</td>
+              <td class="num faint">[{{ e.ic95b[0] | num: 3 }}; {{ e.ic95b[1] | num: 3 }}]</td>
+              <td class="num">{{ e.r | num }}</td>
+              <td class="num">{{ e.r2 | num }}</td>
+              <td class="num">{{ e.f | num: 3 }}</td>
+              <td class="num" [class.sig]="e.significativo">
+                {{ e.p | num }}<sup>{{ e.significancia === 'ns' ? 'ns' : e.significancia }}</sup>
+              </td>
+              <td class="num">{{ e.miPct | num: 2 }}</td>
+              <td class="num">{{ e.q100 | num: 2 }}</td>
+              <td class="num">{{ e.potencial | num: 3 }}</td>
+              <td class="num">{{ e.kMedio | num }} ± {{ e.kEp | num }}</td>
+              <td class="why-cell">{{ e.justificativa }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted foot">
+      ** p &lt; 0,01 · * p &lt; 0,05 · ns: não significativo. Score = valor do critério ÷ valor do 1º colocado × 100. A classe (fator-chave, secundário,
+      estável) segue sempre Podoler &amp; Rogers, independentemente do critério de ordenação.
+    </p>
+  }
+</section>

@@ -39,6 +39,7 @@ export class CenariosAnaliticosComponent {
     { id: 4, rotulo: '4. Matriz de k' },
     { id: 5, rotulo: '5. Correlação & ANOVA' },
     { id: 6, rotulo: '6. Gráficos & Estágio Crítico' },
+    { id: 7, rotulo: '7. Ranking de Criticidade' },
   ];
 
   protected readonly cenarios = this.lifeTable.cenarios;

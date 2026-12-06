@@ -215,6 +215,46 @@ export interface FluctuationSeries {
   series: Array<{ codigo: string; label: string; valores: number[]; r: number }>;
 }
 
+/** RF018: critérios de ordenação do Ranking de Criticidade (Aba 7). */
+export type RankingCriterion = 'podoler' | 'mi' | 'potencial' | 'r2';
+export const RANKING_CRITERIOS: RankingCriterion[] = ['podoler', 'mi', 'potencial', 'r2'];
+export type ClasseCriticidade = 'chave' | 'secundario' | 'estavel';
+
+/** RF017: estágio imaturo classificado (1º ao Nº lugar) com os indicadores das Abas 3 a 6. */
+export interface RankedStage {
+  posicao: number;
+  codigo: string;
+  label: string;
+  score: number;
+  valorCriterio: number;
+  b: number;
+  ic95b: [number, number];
+  r: number;
+  r2: number;
+  f: number;
+  p: number;
+  significativo: boolean;
+  significancia: Significancia;
+  kMedio: number;
+  kEp: number;
+  mi: number;
+  miPct: number;
+  q100: number;
+  sx: number;
+  potencial: number | null;
+  aumentoPop: number;
+  classe: ClasseCriticidade;
+  justificativa: string;
+}
+
+export interface CriticalityRanking {
+  criterio: RankingCriterion;
+  n: number;
+  fatorChave: { codigo: string; label: string; b: number; p: number; significativo: boolean } | null;
+  estagios: RankedStage[];
+  recomendacao: string;
+}
+
 export interface CompleteAnalysis {
   tabelasPorTalhao: PlotLifeTable[];
   tabelaMedia: MeanLifeTable;
@@ -223,6 +263,8 @@ export interface CompleteAnalysis {
   regressoes: AnovaRegressionResult[];
   estagioCritico: CriticalStageAnalysis;
   flutuacao: FluctuationSeries;
+  /** RF017: ranking de criticidade pelo critério padrão (Podoler & Rogers). */
+  ranking: CriticalityRanking;
 }
 
 @Injectable()
@@ -639,15 +681,164 @@ export class LifeTableMathEngine {
 
   computeCompleteAnalysis(plots: PlotInput[], stages: StageInput[], options: LifeTableOptions = {}): CompleteAnalysis {
     const tabelasPorTalhao = this.computeAllPlotTables(plots, stages, options);
+    const tabelaMedia = this.computeMeanLifeTable(tabelasPorTalhao, stages);
+    const kSummary = this.computeKSummaryStats(tabelasPorTalhao, stages);
+    const estagioCritico = this.computeCriticalStageAnalysis(tabelasPorTalhao, stages);
     return {
       tabelasPorTalhao,
-      tabelaMedia: this.computeMeanLifeTable(tabelasPorTalhao, stages),
-      kSummary: this.computeKSummaryStats(tabelasPorTalhao, stages),
+      tabelaMedia,
+      kSummary,
       correlacao: this.computeCorrelationMatrix(tabelasPorTalhao, stages),
       regressoes: this.computeStageRegressions(tabelasPorTalhao, stages),
-      estagioCritico: this.computeCriticalStageAnalysis(tabelasPorTalhao, stages),
+      estagioCritico,
       flutuacao: this.computeFluctuationSeries(tabelasPorTalhao, stages),
+      ranking: this.computeCriticalityRanking(tabelaMedia, kSummary, estagioCritico, 'podoler'),
     };
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Ranking de criticidade (RF017/RF018)
+  // -------------------------------------------------------------------------------------
+
+  /**
+   * Classifica os estágios imaturos do 1º (mais crítico) ao Nº lugar segundo um dos 4 critérios:
+   * podoler (bi significativo, empate por r), mi (%MIx), potencial (1/Sx, aumento %) e r2 (R², empate por F).
+   * Score = valor do critério relativo ao 1º colocado (0..100%).
+   */
+  computeCriticalityRanking(
+    media: MeanLifeTable,
+    resumo: KSummaryStats,
+    analise: CriticalStageAnalysis,
+    criterio: RankingCriterion,
+  ): CriticalityRanking {
+    const criticoCodigo = analise.critico?.codigo ?? null;
+
+    const base = media.rows
+      .filter((row) => !row.isTerminal)
+      .map((row) => {
+        const reg = analise.estagios.find((e) => e.codigo === row.codigo);
+        const k = resumo.estagios.find((e) => e.codigo === row.codigo);
+        const b = reg?.b ?? 0;
+        const significativo = reg?.significativo ?? false;
+        const sx = row.Sx ?? 0;
+        const classe: ClasseCriticidade =
+          row.codigo === criticoCodigo ? 'chave' : significativo && b > 0 ? 'secundario' : 'estavel';
+        return {
+          codigo: row.codigo,
+          label: row.label,
+          b,
+          ic95b: reg?.ic95b ?? ([0, 0] as [number, number]),
+          r: reg?.r ?? 0,
+          r2: reg?.r2 ?? 0,
+          f: reg?.f ?? 0,
+          p: reg?.p ?? 1,
+          significativo,
+          significancia: reg?.significancia ?? ('ns' as const),
+          kMedio: k?.media ?? row.kx ?? 0,
+          kEp: k?.ep ?? 0,
+          mi: row.mi ?? 0,
+          miPct: row.miPct ?? 0,
+          q100: row.q100 ?? 0,
+          sx,
+          potencial: sx > 0 ? 1 / sx : null,
+          aumentoPop: row.aumentoPop ?? 0,
+          classe,
+        };
+      });
+
+    const valor = (e: (typeof base)[number]): number => {
+      switch (criterio) {
+        case 'podoler':
+          return e.b;
+        case 'mi':
+          return e.miPct;
+        case 'potencial':
+          return e.aumentoPop;
+        case 'r2':
+          return e.r2;
+      }
+    };
+
+    const ordenados = [...base].sort((x, y) => {
+      if (criterio === 'podoler') {
+        const sx = x.significativo && x.b > 0 ? 1 : 0;
+        const sy = y.significativo && y.b > 0 ? 1 : 0;
+        if (sx !== sy) return sy - sx;
+        if (y.b !== x.b) return y.b - x.b;
+        return y.r - x.r;
+      }
+      if (criterio === 'r2' && y.r2 === x.r2) return y.f - x.f;
+      return valor(y) - valor(x);
+    });
+
+    const maximo = Math.max(0, ...ordenados.map(valor));
+    const estagios: RankedStage[] = ordenados.map((e, i) => {
+      const v = valor(e);
+      const score = maximo > 0 ? Math.max(0, Math.min(100, (Math.max(v, 0) / maximo) * 100)) : 0;
+      const parcial = { ...e, posicao: i + 1, score, valorCriterio: v };
+      return { ...parcial, justificativa: this.justificarRanking(parcial, criterio) };
+    });
+
+    const fatorChave = analise.critico
+      ? {
+          codigo: analise.critico.codigo,
+          label: analise.critico.label,
+          b: analise.critico.b,
+          p: analise.critico.p,
+          significativo: analise.critico.significativo,
+        }
+      : null;
+
+    return { criterio, n: analise.n, fatorChave, estagios, recomendacao: this.recomendarManejo(estagios, criterio, media) };
+  }
+
+  private fmtRanking(valor: number, casas = 3): string {
+    return Number.isFinite(valor) ? valor.toFixed(casas) : '–';
+  }
+
+  private nomeEstagio(e: { label: string; codigo: string }): string {
+    return e.label.includes(`(${e.codigo})`) ? e.label : `${e.label} (${e.codigo})`;
+  }
+
+  private justificarRanking(e: Omit<RankedStage, 'justificativa'>, criterio: RankingCriterion): string {
+    const sig = e.significativo ? `significativa (p = ${this.fmtRanking(e.p, 4)})` : `não significativa (p = ${this.fmtRanking(e.p, 4)})`;
+    switch (criterio) {
+      case 'podoler':
+        if (e.b <= 0) return `Inclinação nula ou negativa (b = ${this.fmtRanking(e.b)}): a mortalidade desta fase não acompanha a variação de K total.`;
+        return e.significativo
+          ? `Regressão ${sig} com b = ${this.fmtRanking(e.b)} e r = ${this.fmtRanking(e.r)}: a fase responde por ${this.fmtRanking(e.b * 100, 1)}% da variação de K total entre talhões.`
+          : `b = ${this.fmtRanking(e.b)} com regressão ${sig}: contribuição indicativa, sem evidência estatística a 5%.`;
+      case 'mi':
+        return `Mortalidade indispensável de ${this.fmtRanking(e.miPct, 2)}% da coorte inicial: indivíduos que deixariam de morrer se a fase fosse protegida.`;
+      case 'potencial':
+        return e.potencial === null
+          ? 'Sobrevivência nula na fase (Sx = 0): potencial de aumento indeterminado.'
+          : `Sem a mortalidade da fase (100qx = ${this.fmtRanking(e.q100, 2)}%), a população adulta seria multiplicada por ${this.fmtRanking(e.potencial, 3)} (+${this.fmtRanking(e.aumentoPop, 1)}%).`;
+      case 'r2':
+        return `R² = ${this.fmtRanking(e.r2)} (F = ${this.fmtRanking(e.f, 2)}, ${sig}): ${this.fmtRanking(e.r2 * 100, 1)}% da variação de kx é explicada por K total.`;
+    }
+  }
+
+  private recomendarManejo(estagios: RankedStage[], criterio: RankingCriterion, media: MeanLifeTable): string {
+    const [primeiro, segundo] = estagios;
+    if (!primeiro) return 'Sem estágios imaturos com dados suficientes para orientar o manejo.';
+    const p1 = this.nomeEstagio(primeiro);
+    const p2 = segundo ? this.nomeEstagio(segundo) : null;
+    const complemento = p2 ? ` Em seguida, monitore ${p2}, 2º colocado neste critério.` : '';
+    switch (criterio) {
+      case 'podoler':
+        return primeiro.significativo && primeiro.b > 0
+          ? `${p1} é o fator-chave (b = ${this.fmtRanking(primeiro.b)}, p = ${this.fmtRanking(primeiro.p, 4)}): é nesta fase que a mortalidade natural mais regula a população. ` +
+              `Preserve e potencialize os agentes que atuam sobre ela (inimigos naturais, entomopatógenos) e evite inseticidas de amplo espectro que eliminem esse controle.${complemento}`
+          : `Nenhuma regressão foi significativa a 5% com ${media.n} talhões; ${p1} tem a maior inclinação (b = ${this.fmtRanking(primeiro.b)}), mas o diagnóstico é indicativo. ` +
+              `Amplie a amostragem (mais talhões ou safras) antes de concentrar o manejo nesta fase.${complemento}`;
+      case 'mi':
+        return `${p1} concentra a maior mortalidade indispensável (${this.fmtRanking(primeiro.miPct, 2)}% da coorte): os fatores que já matam nesta fase são os mais valiosos para o MIP e não devem ser substituídos por controle químico.${complemento}`;
+      case 'potencial':
+        return `Se a mortalidade de ${p1} fosse suprimida, a população adulta aumentaria ${this.fmtRanking(primeiro.aumentoPop, 1)}%: esta é a fase em que a perda do controle natural traria o maior risco de surto. Priorize a conservação desse controle.${complemento}`;
+      case 'r2':
+        return `${p1} tem a regressão mais explicativa (R² = ${this.fmtRanking(primeiro.r2)}, F = ${this.fmtRanking(primeiro.f, 2)}): a mortalidade desta fase é a que melhor acompanha K total entre os talhões e serve de indicador para o monitoramento.${complemento}`;
+    }
   }
 
   // -------------------------------------------------------------------------------------

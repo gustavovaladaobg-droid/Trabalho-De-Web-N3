@@ -1,6 +1,13 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { CenarioService } from '../services/CenarioService';
-import { LifeTableMathEngine, PlotInput, PlotLifeTable, StageInput } from '../services/LifeTableMathEngine';
+import {
+  LifeTableMathEngine,
+  PlotInput,
+  PlotLifeTable,
+  RANKING_CRITERIOS,
+  RankingCriterion,
+  StageInput,
+} from '../services/LifeTableMathEngine';
 import { ApiException } from '../models/DomainModels';
 import { CalcularAnaliseDto } from '../dto/CalcularAnaliseDto';
 
@@ -13,6 +20,7 @@ import { CalcularAnaliseDto } from '../dto/CalcularAnaliseDto';
  *   GET /api/analise/cenarios/:id/correlacao      RF013: matriz de Pearson (r, t, gl, p) e kx × Ktotal
  *   GET /api/analise/cenarios/:id/regressoes      RF014: ANOVA da regressão de cada kx sobre Ktotal
  *   GET /api/analise/cenarios/:id/estagio-critico RF015/RF016: inclinações bi, Σbi, flutuação e dispersão
+ *   GET /api/analise/cenarios/:id/ranking         RF017/RF018: ranking de criticidade (?criterio=podoler|mi|potencial|r2)
  */
 @Controller('analise')
 export class AnaliseEcologicaController {
@@ -111,6 +119,20 @@ export class AnaliseEcologicaController {
         pontos: resumo.talhoes.map((t, i) => ({ talhao: t.numero, kTotal: resumo.kTotal.valores[i], kx: e.valores[i] })),
       })),
     };
+  }
+
+  /** RF017/RF018: ranking de criticidade dos estágios (1º ao Nº lugar) no critério informado. */
+  @Get('cenarios/:id/ranking')
+  async ranking(@Param('id') id: string, @Query('criterio') criterio?: string) {
+    const escolhido = (criterio?.trim().toLowerCase() || 'podoler') as RankingCriterion;
+    if (!RANKING_CRITERIOS.includes(escolhido)) {
+      throw ApiException.badRequest(`Critério "${criterio}" inválido.`, { criteriosValidos: RANKING_CRITERIOS });
+    }
+    const { stages, tabelas } = await this.tabelasDoCenario(id);
+    const media = this.mathEngine.computeMeanLifeTable(tabelas, stages);
+    const resumo = this.mathEngine.computeKSummaryStats(tabelas, stages);
+    const analise = this.mathEngine.computeCriticalStageAnalysis(tabelas, stages);
+    return { cenarioId: id, ...this.mathEngine.computeCriticalityRanking(media, resumo, analise, escolhido) };
   }
 
   private async tabelasDoCenario(id: string): Promise<{ stages: StageInput[]; tabelas: PlotLifeTable[] }> {

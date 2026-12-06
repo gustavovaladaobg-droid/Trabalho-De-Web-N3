@@ -1,6 +1,6 @@
 # Sistema Web de Tabela de Vida Ecológica e Análise de Fator-Chave (UniRV)
 
-Entrega dos requisitos **RF001 a RF016** (entrega inicial RF001–RF011 + abas 4, 5 e 6: RF012–RF016).
+Entrega dos requisitos **RF001 a RF018** (entrega inicial RF001–RF011 + abas 4, 5 e 6: RF012–RF016 + aba 7: RF017–RF018).
 
 - **Frontend:** Angular 21 (componentes standalone, Signals `signal()`/`computed()`, `HttpClient`, Leaflet 1.9)
 - **Backend:** NestJS 11 + TypeScript (controllers, services, repositories e módulos com injeção de dependência)
@@ -45,9 +45,11 @@ sistema/
     └── src/app/
         ├── life-table.service.ts, selecao-context.service.ts, life-table.math.ts, tsv-import.parser.ts
         ├── graficos.util.ts       # escalas, marcas de eixo e paleta dos gráficos SVG
+        ├── ranking.math.ts        # ranking de criticidade (4 critérios), igual ao do backend
         └── components/            # tela-inicial-selecao, cenarios-analiticos, coleta-dados, mapa-coleta,
                                    # importar-modal, tabela-vida, tabela-media, matriz-k,
-                                   # correlacao-regressao, graficos-estagio-critico
+                                   # correlacao-regressao, graficos-estagio-critico,
+                                   # ranking-criticidade
 ```
 
 ## Requisitos atendidos
@@ -70,6 +72,8 @@ sistema/
 | RF014 | Aba 5 (B): abas por estágio com estatísticas da regressão, ANOVA (gl, SQ, QM, F, p) e coeficientes a e b com erro padrão, t, p e IC 95% | `GET /api/analise/cenarios/:id/regressoes?estagio=Ov` |
 | RF015 | Aba 6 (A): banner do estágio crítico (b, p, R², r, F, IC 95%), barras das inclinações bi (Σbi = 1), gráfico SVG de flutuação kx e K total por talhão e retas de todas as fases | `GET /api/analise/cenarios/:id/estagio-critico` |
 | RF016 | Aba 6 (B): um gráfico SVG de dispersão (K total, kx) com reta ajustada por estágio, selo ESTÁGIO CRÍTICO e tabela comparativa (bi, ai, IC, r, R², F, p) | idem |
+| RF017 | Aba 7: pódio (1º, 2º, 3º) com score relativo 0–100%, quadro do fator-chave, comparativo SVG de bi com IC 95%, tabela hierárquica (posição, fase, score, bi, r, R², F, p, MIx, 100qx, 1/Sx, k̄ ± EP) com justificativa | `GET /api/analise/cenarios/:id/ranking` |
+| RF018 | Aba 7: 4 cartões de critério (Podoler & Rogers + r, MIx, 1/Sx, R²/F); pódio, scores, ordem da tabela e recomendação de MIP recalculam via Signals | `GET /api/analise/cenarios/:id/ranking?criterio=podoler\|mi\|potencial\|r2` |
 
 Também existem `GET /api/health`, `POST /api/database/seed`, `GET /api/catalogo/culturas/:id`, `GET /api/catalogo/pragas/:id`, `GET /api/catalogo/usuarios` e `GET /api/cenarios/:id` (com a análise completa).
 
@@ -82,8 +86,5 @@ Também existem `GET /api/health`, `POST /api/database/seed`, `GET /api/catalogo
 - **Fases sugeridas por praga:** derivadas da ordem taxonômica (Hemiptera: ninfas; Lepidoptera/Coleoptera: larvas e pupa), sem alterar o `script.sql`.
 - **Regressões (abas 5 e 6):** Y = k da fase, X = K total, como a ferramenta "Regressão" do Excel na planilha. Cenário 1, Ovo: b = 0,4391, R² = 0,4906, F = 7,71, p = 0,0241, IC 95% de b = [0,0743; 0,8038]. Σbi = 1,0000.
 - **Correlação (aba 5):** valores iguais à aba `correlacao` da planilha (ex.: r Ovo × K = 0,7005, r N2 × K = 0,9366); p-valor bilateral exato pela beta incompleta regularizada.
-- O frontend recalcula tudo com Signals e confere o resultado com o `LifeTableMathEngine` do backend (selo "Conferido" nas abas 2 a 6, comparando K, médias e EP de k, r e p da correlação, b e F das regressões).
-
-## Fora desta entrega
-
-Aba 7 (RF017 e RF018: ranking de criticidade e reordenação multi-critério).
+- **Ranking (aba 7):** score = valor do critério ÷ valor do 1º colocado × 100. Podoler & Rogers põe primeiro os estágios com regressão significativa e ordena por b (empate pelo r); MIx usa %MI da tabela média; 1/Sx usa o aumento da população adulta se a mortalidade da fase fosse zerada, (1/Sx − 1)·100; R² desempata pelo F. Cenário 1: Ovo 100%, N1 51%, N2 48% (Podoler); MI do Ovo 19,83% e aumento de +74,4%, iguais à Figura 20 do enunciado. Como MIx = L̄final·(1/Sx − 1), os critérios MIx e 1/Sx sempre produzem a mesma ordem.
+- O frontend recalcula tudo com Signals e confere o resultado com o `LifeTableMathEngine` do backend (selo "Conferido" nas abas 2 a 7, comparando K, médias e EP de k, r e p da correlação, b e F das regressões e a ordem/score do ranking).

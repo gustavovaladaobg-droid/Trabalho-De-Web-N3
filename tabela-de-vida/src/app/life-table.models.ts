@@ -286,6 +286,53 @@ export interface AnaliseBackendResumo {
   kSummary: KSummaryStats;
   correlacao: CorrelationMatrix;
   regressoes: AnovaRegressionResult[];
+  ranking?: CriticalityRanking;
 }
 
-export type AbaId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type AbaId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** RF018: critérios de ordenação do Ranking de Criticidade (Aba 7). */
+export type RankingCriterion = 'podoler' | 'mi' | 'potencial' | 'r2';
+
+/** Classe ecológica do estágio segundo Podoler & Rogers (independente do critério escolhido). */
+export type ClasseCriticidade = 'chave' | 'secundario' | 'estavel';
+
+/** RF017: um estágio imaturo classificado (1º ao Nº lugar) com todos os indicadores. */
+export interface RankedStage {
+  posicao: number;
+  codigo: string;
+  label: string;
+  /** Índice relativo de criticidade (0..100%) em relação ao 1º colocado no critério ativo. */
+  score: number;
+  /** Valor bruto usado na ordenação (b, %MI, aumento %, R²). */
+  valorCriterio: number;
+  b: number;
+  ic95b: [number, number];
+  r: number;
+  r2: number;
+  f: number;
+  p: number;
+  significativo: boolean;
+  significancia: Significancia;
+  kMedio: number;
+  kEp: number;
+  mi: number;
+  miPct: number;
+  q100: number;
+  sx: number;
+  /** 1/Sx: quantas vezes a população do estágio seguinte cresceria sem a mortalidade da fase. */
+  potencial: number | null;
+  /** Aumento (%) da população adulta se a mortalidade do estágio fosse suprimida. */
+  aumentoPop: number;
+  classe: ClasseCriticidade;
+  justificativa: string;
+}
+
+/** RF017/RF018: resultado completo do ranking para o critério selecionado. */
+export interface CriticalityRanking {
+  criterio: RankingCriterion;
+  n: number;
+  fatorChave: { codigo: string; label: string; b: number; p: number; significativo: boolean } | null;
+  estagios: RankedStage[];
+  recomendacao: string;
+}

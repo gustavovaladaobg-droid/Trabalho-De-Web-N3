@@ -5,6 +5,7 @@ import { API_URL, mensagemDeErro } from './api.config';
 import {
   AbaId,
   AnaliseBackendResumo,
+  RankingCriterion,
   CenarioAnalitico,
   ContagensPorFase,
   CriarCenarioPayload,
@@ -25,6 +26,7 @@ import {
   criticalStageFromRegressions,
   StageInput,
 } from './life-table.math';
+import { computeCriticalityRanking } from './ranking.math';
 import { NotificacaoService } from './notificacao.service';
 
 export type ModoImportacao = 'replace' | 'append' | 'single';
@@ -105,6 +107,12 @@ export class LifeTableService {
   readonly criticalStageAnalysis = computed(() => criticalStageFromRegressions(this.anovaResults()));
   /** RF015: séries de flutuação espacial de kx e Ktotal (Varley & Gradwell, 1960). */
   readonly fluctuationSeries = computed(() => computeFluctuationSeries(this.kSummaryStats()));
+  /** RF018: critério de ordenação ativo na Aba 7. */
+  readonly selectedCriterion = signal<RankingCriterion>('podoler');
+  /** RF017/RF018: ranking de criticidade dos estágios no critério selecionado. */
+  readonly criticalityRanking = computed(() =>
+    computeCriticalityRanking(this.meanLifeTable(), this.kSummaryStats(), this.criticalStageAnalysis(), this.selectedCriterion()),
+  );
 
   /** Resumo (estágio crítico, mortalidade e K) de todos os cenários, para a Central de Cenários. */
   readonly resumosLocais = computed(() => {
@@ -150,7 +158,8 @@ export class LifeTableService {
       local.every((t, i) => proximo(t.kTotal, remoto[i].kTotal) && proximo(t.mortalidadeTotal, remoto[i].mortalidadeTotal)) &&
       proximo(this.meanLifeTable().kTotalMedio, backend.resultado.tabelaMedia.kTotalMedio) &&
       this.criticalStageAnalysis().critico?.codigo === backend.resultado.estagioCritico.critico?.codigo &&
-      this.confereAnalisesK(backend.resultado);
+      this.confereAnalisesK(backend.resultado) &&
+      this.confereRanking(backend.resultado);
     return { estado: confere ? 'confere' : 'diverge', tempoMs: backend.resultado.tempoMs, resultado: backend.resultado };
   });
 
@@ -168,6 +177,16 @@ export class LifeTableService {
       corr.comK.every((c, i) => proximo(c.r, remoto.correlacao.comK?.[i]?.r) && proximo(c.p, remoto.correlacao.comK?.[i]?.p)) &&
       regs.length === remoto.regressoes.length &&
       regs.every((r, i) => proximo(r.b, remoto.regressoes[i].b) && proximo(r.anova.regressao.f, remoto.regressoes[i].anova.regressao.f))
+    );
+  }
+
+  /** RF017: o backend devolve o ranking por Podoler & Rogers; a ordem dos estágios deve coincidir. */
+  private confereRanking(remoto: AnaliseBackendResumo): boolean {
+    if (!remoto.ranking) return true;
+    const local = computeCriticalityRanking(this.meanLifeTable(), this.kSummaryStats(), this.criticalStageAnalysis(), 'podoler');
+    return (
+      local.estagios.length === remoto.ranking.estagios.length &&
+      local.estagios.every((e, i) => e.codigo === remoto.ranking!.estagios[i].codigo && Math.abs(e.score - remoto.ranking!.estagios[i].score) < 1e-6)
     );
   }
 
